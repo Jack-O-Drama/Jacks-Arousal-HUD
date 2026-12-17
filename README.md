@@ -1,8 +1,8 @@
-# Jack's Arousal HUD
+# ArousalHUD
 
 Shows your character's Arousal and Will from Sex Attributes on the Fallout 4 HUD.
 
-**[Download the latest release](https://github.com/Jack-O-Drama/Jacks-Arousal-HUD/releases/latest)**
+**[Download the latest release](https://github.com/Jack-O-Drama/Jacks-Arousal-HUD/releases/latest)** · [LoversLab page](https://www.loverslab.com/files/file/53727-arousalhud/)
 
 ![Vertical layout filling from 0 to 100](Media/Arousal_HUD_fill.gif)
 
