@@ -1,0 +1,60 @@
+# Jack's Arousal HUD
+
+> Version 1.0.0 is still being tested in game. There is no release to download yet.
+
+Shows your character's Arousal and Will from Sex Attributes on the Fallout 4 HUD.
+
+- Liquid Arousal bar with a heart that beats faster at 40, 70 and 90, plus a pressure effect at 100
+- Will bar, which can be turned off
+- Horizontal or vertical layout, each with its own position
+- Color presets or custom RGB, scale, opacity and auto hide
+- Read only: it never changes your Sex Attributes values
+- Light plugin (ESL flagged)
+
+## Requirements
+
+- F4SE
+- HUDFramework
+- Mod Configuration Menu (MCM)
+- Sex Attributes (FPAttributes.esp)
+
+Developed on Fallout 4 1.10.163. Other game versions have not been tested.
+
+## Install
+
+Install with your mod manager, enable JacksArousalHUD.esp and load a save. The options are in MCM under Jack's Arousal HUD.
+
+If you use FallUI HUD, let its HUDMenu.swf win over the one from HUDFramework.
+
+## Troubleshooting
+
+- **No bars:** close all menus and wait a few seconds. A message tells you if HUDFramework or Sex Attributes is missing.
+- **Still nothing:** in MCM, open Maintenance and press Refresh Widget, then Debug Information.
+- **See the effects at 100:** in Maintenance, press Preview at 100% and close the menu. Stop Preview goes back to the real value.
+
+## Uninstall
+
+Turn off Enable HUD in MCM, save, then remove the mod.
+
+## Building
+
+You need Node.js, the Creation Kit with its script sources unpacked (`Data/Scripts/Source/Base`), and these files, which belong to their authors and are not included here:
+
+- `HUDFramework.psc`, from the HUDFramework developer kit
+- `MCM.psc`, from Mod Configuration Menu
+
+Put both in a folder named `References` at the root of this repository, then run:
+
+```
+node Source/build-widget.cjs
+node Source/build-plugin.cjs
+BUILD.bat
+```
+
+The first two commands write the SWF, the ESP and the MCM files to `Build/MO2`. `BUILD.bat` compiles the script, runs the offline checks and creates the ZIP in `Build`. If the game is not in the default Steam folder, pass its path: `BUILD.bat "D:\Games\Fallout 4"`.
+
+The Creation Kit compiler writes your Windows user name, computer name and folder path into the `.pex`. Keep that in mind before sharing a build.
+
+## Credits
+
+- HUDFramework, Mod Configuration Menu and Sex Attributes belong to their authors

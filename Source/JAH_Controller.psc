@@ -1,0 +1,324 @@
+Scriptname JAH_Controller extends Quest
+
+String widget = "JacksArousalHUD/Widget.swf"
+String settings = "JacksArousalHUD"
+HUDFramework hud
+GlobalVariable arousal
+GlobalVariable willpower
+Float lastWill = -2.0
+Float lastValue = -1.0
+Bool ready = False
+Bool enabled = True
+Bool showWill = True
+Int barNames = 0
+Bool paused = False
+Bool simulated = False
+Float demoValue
+Int timerId = 71
+Int settingsTimerId = 72
+Int pendingSync = 0
+Int orientation = 0
+Float positionX = 48.0
+Float positionY = 580.0
+Int color = 0xEE7799
+Float opacity = 1.0
+Float scaleFactor = 1.0
+Bool percentage = True
+Bool labelVisible = True
+Bool heart = True
+Bool divisions = True
+Bool smooth = True
+Bool pulse = True
+Bool particles = True
+Bool liquid = True
+Float threshold = 20.0
+Bool autoHide = False
+Float hideDelay = 5.0
+
+Event OnQuestInit()
+    Initialize()
+EndEvent
+
+Event Actor.OnPlayerLoadGame(Actor sender)
+    simulated = False
+    Initialize()
+EndEvent
+
+Function Initialize()
+    CancelTimer(timerId)
+    UnregisterForRemoteEvent(Game.GetPlayer(), "OnPlayerLoadGame")
+    RegisterForRemoteEvent(Game.GetPlayer(), "OnPlayerLoadGame")
+    UnregisterForExternalEvent("OnMCMSettingChange|JacksArousalHUD")
+    RegisterForExternalEvent("OnMCMSettingChange|JacksArousalHUD", "OnSettingChanged")
+    ReadSettings()
+    arousal = Game.GetFormFromFile(0x1E80D, "FPAttributes.esp") as GlobalVariable
+    willpower = Game.GetFormFromFile(0xFAB, "FPAttributes.esp") as GlobalVariable
+    hud = HUDFramework.GetInstance()
+    WarnMissing()
+    ready = False
+    lastValue = -1.0
+    If hud && hud.IsWidgetRegistered(widget)
+        hud.SetWidgetAutoload(widget, False)
+    EndIf
+    RefreshWidget()
+EndFunction
+
+; Tell the player once per load why the bars are not on screen.
+Function WarnMissing()
+    If !hud
+        Debug.Notification("Jack's Arousal HUD: HUDFramework is missing.")
+    ElseIf !arousal
+        Debug.Notification("Jack's Arousal HUD: Sex Attributes (FPAttributes.esp) is missing.")
+    EndIf
+EndFunction
+
+Function OnSettingChanged(String modName, String settingId)
+    CancelTimer(settingsTimerId)
+    StartTimer(0.25, settingsTimerId)
+EndFunction
+
+Function ReadSettings()
+    If !MCM.IsInstalled()
+        Return
+    EndIf
+    enabled = MCM.GetModSettingBool(settings, "bEnable:Main")
+    showWill = MCM.GetModSettingBool(settings, "bWill:Main")
+    barNames = MCM.GetModSettingInt(settings, "iNames:Main")
+    percentage = MCM.GetModSettingBool(settings, "bPercentage:Main")
+    labelVisible = MCM.GetModSettingBool(settings, "bLabel:Main")
+    heart = MCM.GetModSettingBool(settings, "bHeart:Main")
+    divisions = MCM.GetModSettingBool(settings, "bDivisions:Main")
+    orientation = MCM.GetModSettingInt(settings, "iOrientation:Main")
+    If orientation == 1
+        positionX = MCM.GetModSettingInt(settings, "iVerticalX:Main")
+        positionY = MCM.GetModSettingInt(settings, "iVerticalY:Main")
+    Else
+        positionX = MCM.GetModSettingInt(settings, "iX:Main")
+        positionY = MCM.GetModSettingInt(settings, "iY:Main")
+    EndIf
+    opacity = MCM.GetModSettingInt(settings, "iOpacity:Main") / 100.0
+    scaleFactor = MCM.GetModSettingInt(settings, "iScale:Main") / 100.0
+    smooth = MCM.GetModSettingBool(settings, "bSmooth:Main")
+    pulse = MCM.GetModSettingBool(settings, "bPulse:Main")
+    particles = MCM.GetModSettingBool(settings, "bParticles:Main")
+    liquid = MCM.GetModSettingBool(settings, "bLiquid:Main")
+    threshold = MCM.GetModSettingInt(settings, "iThreshold:Main")
+    autoHide = MCM.GetModSettingBool(settings, "bAutoHide:Main")
+    hideDelay = MCM.GetModSettingInt(settings, "iHideDelay:Main")
+    Int preset = MCM.GetModSettingInt(settings, "iColor:Main")
+    If preset == 1
+        color = 0x83F271
+    ElseIf preset == 2
+        color = 0xFFC45E
+    ElseIf preset == 3
+        color = 0xFFFFFF
+    ElseIf preset == 4
+        color = 65536 * MCM.GetModSettingInt(settings, "iRed:Main") + 256 * MCM.GetModSettingInt(settings, "iGreen:Main") + MCM.GetModSettingInt(settings, "iBlue:Main")
+    Else
+        color = 0xEE7799
+    EndIf
+EndFunction
+
+Function RefreshWidget()
+    CancelTimer(timerId)
+    If !hud
+        Return
+    EndIf
+    If !enabled || (!arousal && !simulated)
+        If ready && hud.IsWidgetLoaded(widget)
+            hud.SendMessageString(widget, "jahmenu", "0")
+        EndIf
+        Return
+    EndIf
+    If !hud.IsWidgetRegistered(widget)
+        hud.RegisterWidget(Self, widget, positionX, positionY, True, False)
+    ElseIf hud.IsWidgetLoaded(widget)
+        HUD_WidgetLoaded(widget)
+    Else
+        hud.LoadWidget(widget)
+    EndIf
+    StartTimer(1.0, timerId)
+EndFunction
+
+Function ReloadWidget()
+    RefreshWidget()
+EndFunction
+
+Function HUD_WidgetLoaded(String widgetId)
+    If widgetId != widget || !enabled || (!arousal && !simulated)
+        Return
+    EndIf
+    ready = True
+    pendingSync = 2
+    Debug.Trace("[JAH] HUDFramework callback received for " + widgetId)
+EndFunction
+
+Function SyncWidget()
+    hud.SetWidgetPosition(widget, positionX, positionY, True)
+    hud.SetWidgetOpacity(widget, opacity, True)
+    String appearance = (color as String) + " | " + scaleFactor + " | " + (percentage as Int) + " | " + (labelVisible as Int) + " | " + (heart as Int) + " | " + (divisions as Int) + " | " + orientation
+    hud.SendMessageString(widget, "jahappearance", appearance)
+    String animation = (smooth as Int) + " | " + (pulse as Int) + " | " + threshold + " | " + (autoHide as Int) + " | " + hideDelay + " | " + (particles as Int) + " | " + (liquid as Int)
+    hud.SendMessageString(widget, "jahanimation", animation)
+    hud.SendMessageString(widget, "jahnames", barNames as String)
+    lastValue = -1.0
+    lastWill = -2.0
+    SendValue()
+    SendWill()
+    paused = Utility.IsInMenuMode()
+    hud.SendMessageString(widget, "jahmenu", ((!paused) as Int) as String)
+EndFunction
+
+Event OnTimer(Int id)
+    If id == settingsTimerId
+        ReadSettings()
+        RefreshWidget()
+        Return
+    EndIf
+    If id != timerId
+        Return
+    EndIf
+    If enabled && hud && (arousal || simulated)
+        If hud.IsWidgetLoaded(widget)
+            If !ready
+                HUD_WidgetLoaded(widget)
+            Else
+                Bool inMenu = Utility.IsInMenuMode()
+                If inMenu != paused
+                    paused = inMenu
+                    hud.SendMessageString(widget, "jahmenu", ((!paused) as Int) as String)
+                EndIf
+                If !paused
+                    If pendingSync > 0
+                        SyncWidget()
+                        pendingSync -= 1
+                    Else
+                        SendValue()
+                        SendWill()
+                    EndIf
+                EndIf
+            EndIf
+        Else
+            ready = False
+            ; HUDFramework restores registered autoload widgets after a reload.
+            ; Re-register only when the registration itself was lost.
+            If !hud.IsWidgetRegistered(widget)
+                RefreshWidget()
+                Return
+            EndIf
+        EndIf
+        StartTimer(1.0, timerId)
+    EndIf
+EndEvent
+
+Int Function LustBand(Float value)
+    If value >= 100.0
+        Return 4
+    ElseIf value >= 90.0
+        Return 3
+    ElseIf value >= 70.0
+        Return 2
+    ElseIf value >= 40.0
+        Return 1
+    EndIf
+    Return 0
+EndFunction
+
+Function SendWill()
+    Float value = -1.0
+    If willpower && showWill
+        value = willpower.GetValue()
+    EndIf
+    If value - lastWill >= 0.05 || lastWill - value >= 0.05 || (value != lastWill && (value == 0.0 || value == 100.0))
+        hud.SendMessageString(widget,"jahwill",value as String)
+        lastWill = value
+    EndIf
+EndFunction
+
+Function SendValue()
+    Float value
+    If simulated
+        value = demoValue
+    ElseIf arousal
+        value = arousal.GetValue()
+    Else
+        Return
+    EndIf
+    If value < 0.0
+        value = 0.0
+    ElseIf value > 100.0
+        value = 100.0
+    EndIf
+    If lastValue < 0.0 || value - lastValue >= 0.05 || lastValue - value >= 0.05 || (value != lastValue && (value == 0.0 || LustBand(value) != LustBand(lastValue)))
+        hud.SendMessageString(widget, "jahvalue", value as String)
+        lastValue = value
+    EndIf
+EndFunction
+
+Function Simulate(Float value)
+    demoValue = value
+    simulated = True
+    If ready && hud && hud.IsWidgetLoaded(widget)
+        SendValue()
+    Else
+        RefreshWidget()
+    EndIf
+EndFunction
+
+; MCM button. Shows the full-arousal effects without touching Sex Attributes.
+Function PreviewFull()
+    Simulate(100.0)
+EndFunction
+
+Function StopSimulation()
+    simulated = False
+    RefreshWidget()
+EndFunction
+
+Function ShowDebug()
+    String info = "HUDFramework: " + ((hud != None) as String) + " | Sex Attributes global: " + ((arousal != None) as String)
+    If arousal
+        info += " | Real: " + arousal.GetValue()
+    EndIf
+    If willpower
+        info += " | Will: " + willpower.GetValue()
+    EndIf
+    If hud
+        info += " | Registered: " + (hud.IsWidgetRegistered(widget) as String) + " | Load requested: " + (hud.IsWidgetLoaded(widget) as String)
+    EndIf
+    info += " | Callback: " + (ready as String) + " | Last value queued: " + lastValue
+    If simulated
+        info += " | Widget test: " + demoValue
+    EndIf
+    Debug.MessageBox(info)
+EndFunction
+
+Function ResetSettings()
+    MCM.SetModSettingBool(settings, "bEnable:Main", True)
+    MCM.SetModSettingBool(settings, "bWill:Main", True)
+    MCM.SetModSettingInt(settings, "iNames:Main", 0)
+    MCM.SetModSettingBool(settings, "bPercentage:Main", True)
+    MCM.SetModSettingBool(settings, "bLabel:Main", True)
+    MCM.SetModSettingBool(settings, "bHeart:Main", True)
+    MCM.SetModSettingBool(settings, "bDivisions:Main", True)
+    MCM.SetModSettingBool(settings, "bSmooth:Main", True)
+    MCM.SetModSettingBool(settings, "bPulse:Main", True)
+    MCM.SetModSettingBool(settings, "bParticles:Main", True)
+    MCM.SetModSettingBool(settings, "bLiquid:Main", True)
+    MCM.SetModSettingBool(settings, "bAutoHide:Main", False)
+    MCM.SetModSettingInt(settings, "iX:Main", 48)
+    MCM.SetModSettingInt(settings, "iY:Main", 580)
+    MCM.SetModSettingInt(settings, "iOrientation:Main", 0)
+    MCM.SetModSettingInt(settings, "iVerticalX:Main", 48)
+    MCM.SetModSettingInt(settings, "iVerticalY:Main", 380)
+    MCM.SetModSettingInt(settings, "iOpacity:Main", 100)
+    MCM.SetModSettingInt(settings, "iScale:Main", 100)
+    MCM.SetModSettingInt(settings, "iColor:Main", 0)
+    MCM.SetModSettingInt(settings, "iRed:Main", 238)
+    MCM.SetModSettingInt(settings, "iGreen:Main", 119)
+    MCM.SetModSettingInt(settings, "iBlue:Main", 153)
+    MCM.SetModSettingInt(settings, "iThreshold:Main", 20)
+    MCM.SetModSettingInt(settings, "iHideDelay:Main", 5)
+    OnSettingChanged(settings, "")
+    MCM.RefreshMenu()
+EndFunction

@@ -1,0 +1,320 @@
+{
+  "modName": "JacksArousalHUD",
+  "displayName": "Jack's Arousal HUD",
+  "minMcmVersion": 2,
+  "pluginRequirements": [
+    "JacksArousalHUD.esp"
+  ],
+  "content": [
+    {
+      "id": "bEnable:Main",
+      "text": "Enable HUD",
+      "type": "switcher",
+      "valueOptions": {
+        "sourceType": "ModSettingBool"
+      }
+    },
+    {
+      "id": "bWill:Main",
+      "text": "Show Will Bar",
+      "type": "switcher",
+      "valueOptions": {
+        "sourceType": "ModSettingBool"
+      }
+    },
+    {
+      "id": "iNames:Main",
+      "text": "Bar Names",
+      "type": "stepper",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "Arousal / Will",
+          "Lust / Will"
+        ]
+      }
+    },
+    {
+      "id": "bPercentage:Main",
+      "text": "Show Percentage",
+      "type": "switcher",
+      "valueOptions": {
+        "sourceType": "ModSettingBool"
+      }
+    },
+    {
+      "id": "bLabel:Main",
+      "text": "Show Label",
+      "type": "switcher",
+      "valueOptions": {
+        "sourceType": "ModSettingBool"
+      }
+    },
+    {
+      "id": "bHeart:Main",
+      "text": "Show Heart Icon",
+      "type": "switcher",
+      "valueOptions": {
+        "sourceType": "ModSettingBool"
+      }
+    },
+    {
+      "id": "bDivisions:Main",
+      "text": "Show Bar Divisions",
+      "type": "switcher",
+      "valueOptions": {
+        "sourceType": "ModSettingBool"
+      }
+    }
+  ],
+  "pages": [
+    {
+      "pageDisplayName": "Appearance",
+      "content": [
+        {
+          "id": "iColor:Main",
+          "text": "HUD Color",
+          "type": "stepper",
+          "valueOptions": {
+            "sourceType": "ModSettingInt",
+            "options": [
+              "Pink",
+              "Vanilla Green",
+              "Amber",
+              "White",
+              "Custom RGB"
+            ]
+          }
+        },
+        {
+          "id": "iRed:Main",
+          "text": "Custom Red",
+          "type": "slider",
+          "valueOptions": {
+            "sourceType": "ModSettingInt",
+            "min": 0,
+            "max": 255,
+            "step": 1
+          }
+        },
+        {
+          "id": "iGreen:Main",
+          "text": "Custom Green",
+          "type": "slider",
+          "valueOptions": {
+            "sourceType": "ModSettingInt",
+            "min": 0,
+            "max": 255,
+            "step": 1
+          }
+        },
+        {
+          "id": "iBlue:Main",
+          "text": "Custom Blue",
+          "type": "slider",
+          "valueOptions": {
+            "sourceType": "ModSettingInt",
+            "min": 0,
+            "max": 255,
+            "step": 1
+          }
+        },
+        {
+          "id": "iOpacity:Main",
+          "text": "HUD Opacity (%)",
+          "type": "slider",
+          "valueOptions": {
+            "sourceType": "ModSettingInt",
+            "min": 0,
+            "max": 100,
+            "step": 1
+          }
+        },
+        {
+          "id": "iScale:Main",
+          "text": "HUD Scale (%)",
+          "type": "slider",
+          "valueOptions": {
+            "sourceType": "ModSettingInt",
+            "min": 50,
+            "max": 200,
+            "step": 5
+          }
+        },
+        {
+          "id": "iOrientation:Main",
+          "text": "Bar Orientation",
+          "type": "stepper",
+          "valueOptions": {
+            "sourceType": "ModSettingInt",
+            "options": [
+              "Horizontal",
+              "Vertical"
+            ]
+          }
+        },
+        {
+          "id": "iX:Main",
+          "text": "Horizontal Position X",
+          "type": "slider",
+          "valueOptions": {
+            "sourceType": "ModSettingInt",
+            "min": 0,
+            "max": 1280,
+            "step": 1
+          }
+        },
+        {
+          "id": "iY:Main",
+          "text": "Horizontal Position Y",
+          "type": "slider",
+          "valueOptions": {
+            "sourceType": "ModSettingInt",
+            "min": 0,
+            "max": 720,
+            "step": 1
+          }
+        },
+        {
+          "id": "iVerticalX:Main",
+          "text": "Vertical Position X",
+          "type": "slider",
+          "valueOptions": {
+            "sourceType": "ModSettingInt",
+            "min": 0,
+            "max": 1280,
+            "step": 1
+          }
+        },
+        {
+          "id": "iVerticalY:Main",
+          "text": "Vertical Position Y",
+          "type": "slider",
+          "valueOptions": {
+            "sourceType": "ModSettingInt",
+            "min": 0,
+            "max": 720,
+            "step": 1
+          }
+        }
+      ]
+    },
+    {
+      "pageDisplayName": "Animation",
+      "content": [
+        {
+          "id": "bSmooth:Main",
+          "text": "Smooth Transitions",
+          "type": "switcher",
+          "valueOptions": {
+            "sourceType": "ModSettingBool"
+          }
+        },
+        {
+          "id": "bPulse:Main",
+          "text": "Heartbeat",
+          "type": "switcher",
+          "valueOptions": {
+            "sourceType": "ModSettingBool"
+          }
+        },
+        {
+          "id": "bParticles:Main",
+          "text": "Heart Particles",
+          "type": "switcher",
+          "valueOptions": {
+            "sourceType": "ModSettingBool"
+          }
+        },
+        {
+          "id": "bLiquid:Main",
+          "text": "Liquid and Pressure Effects",
+          "type": "switcher",
+          "valueOptions": {
+            "sourceType": "ModSettingBool"
+          }
+        },
+        {
+          "id": "iThreshold:Main",
+          "text": "Heart Particle Threshold (%)",
+          "type": "slider",
+          "valueOptions": {
+            "sourceType": "ModSettingInt",
+            "min": 0,
+            "max": 100,
+            "step": 1
+          }
+        },
+        {
+          "id": "bAutoHide:Main",
+          "text": "Auto Hide",
+          "type": "switcher",
+          "valueOptions": {
+            "sourceType": "ModSettingBool"
+          }
+        },
+        {
+          "id": "iHideDelay:Main",
+          "text": "Auto Hide Delay (seconds)",
+          "type": "slider",
+          "valueOptions": {
+            "sourceType": "ModSettingInt",
+            "min": 1,
+            "max": 60,
+            "step": 1
+          }
+        }
+      ]
+    },
+    {
+      "pageDisplayName": "Maintenance",
+      "content": [
+        {
+          "text": "Reset Settings",
+          "type": "button",
+          "action": {
+            "type": "CallFunction",
+            "form": "JacksArousalHUD.esp|000800",
+            "function": "ResetSettings"
+          }
+        },
+        {
+          "text": "Refresh Widget",
+          "type": "button",
+          "action": {
+            "type": "CallFunction",
+            "form": "JacksArousalHUD.esp|000800",
+            "function": "ReloadWidget"
+          }
+        },
+        {
+          "text": "Debug Information",
+          "type": "button",
+          "action": {
+            "type": "CallFunction",
+            "form": "JacksArousalHUD.esp|000800",
+            "function": "ShowDebug"
+          }
+        },
+        {
+          "text": "Preview at 100%",
+          "type": "button",
+          "action": {
+            "type": "CallFunction",
+            "form": "JacksArousalHUD.esp|000800",
+            "function": "PreviewFull"
+          }
+        },
+        {
+          "text": "Stop Preview",
+          "type": "button",
+          "action": {
+            "type": "CallFunction",
+            "form": "JacksArousalHUD.esp|000800",
+            "function": "StopSimulation"
+          }
+        }
+      ]
+    }
+  ]
+}

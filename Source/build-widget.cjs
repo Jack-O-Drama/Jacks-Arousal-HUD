@@ -1,0 +1,658 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const liquidEffect = require('./liquid-effect.cjs');
+const { deflateSync } = require('node:zlib');
+
+const bytes = (...values) => Buffer.from(values);
+const join = (...parts) => Buffer.concat(parts.flat());
+function varint(value) {
+  const data = [];
+  do {
+    const next = value & 127;
+    value >>>= 7;
+    data.push(next | (value ? 128 : 0));
+  } while (value);
+  return Buffer.from(data);
+}
+const v = (...values) => join(values.map(varint));
+const u16 = n => { const b = Buffer.alloc(2); b.writeUInt16LE(n); return b; };
+const u32 = n => { const b = Buffer.alloc(4); b.writeUInt32LE(n); return b; };
+const cstr = text => Buffer.from(text + '\0');
+const list = entries => join(v(entries.length), entries);
+const pool = entries => join(v(entries.length + 1), entries);
+const strings = [], namespaces = [], names = [], doubles = [];
+function intern(array, entry) {
+  let index = array.findIndex(e => e.equals(entry));
+  if (index < 0) index = array.push(entry) - 1;
+  return index + 1;
+}
+function str(value) {
+  const b = Buffer.from(String(value));
+  return intern(strings, join(v(b.length), b));
+}
+function ns(pkg = '', kind = 0x16) {
+  return intern(namespaces, join(bytes(kind), v(str(pkg))));
+}
+function q(name, pkg = '', kind = 0x16) {
+  return intern(names, join(bytes(7), v(ns(pkg, kind), str(name))));
+}
+function number(value) {
+  const b = Buffer.alloc(8);
+  b.writeDoubleLE(value);
+  return intern(doubles, b);
+}
+
+const indexedPublic = intern(names, join(bytes(0x1b), v(1)));
+const methodInfo = [], bodies = [];
+const voidType = q('void');
+function method(types, locals, writer, result = voidType, scope = 1, maxStack = 32) {
+  const index = methodInfo.push(join(v(types.length, result, ...types, 0), bytes(0))) - 1;
+  if (!writer) return index;
+  const parts = [], labels = new Map(), fixups = [];
+  let offset = 0;
+  function emit(...partsToAdd) {
+    const b = join(partsToAdd);
+    parts.push(b);
+    offset += b.length;
+  }
+  const op = (code, ...args) => emit(bytes(code), v(...args));
+  const branch = (code, label) => {
+    const placeholder = Buffer.alloc(3);
+    emit(bytes(code));
+    parts.push(placeholder);
+    offset += placeholder.length;
+    fixups.push({ placeholder, label, next: offset });
+  };
+  const mark = label => { if (labels.has(label)) throw Error(label); labels.set(label, offset); };
+  const local = i => op(0x62, i);
+  const save = i => op(0x63, i);
+  const get = field => op(0x66, q(field));
+  const set = field => op(0x61, q(field));
+  const lex = (name, pkg) => op(0x60, q(name, pkg));
+  const n = value => op(0x2f, number(value));
+  const s = value => op(0x2c, str(value));
+  const call = (name, argc, discard = false) => op(discard ? 0x4f : 0x46, q(name), argc);
+  const field = key => { local(0); get(key); };
+  const assign = (key, value) => { local(0); value(); set(key); };
+  const construct = (name, pkg) => { lex(name, pkg); op(0x42, 0); };
+  const argument = i => { local(2); get(String(i)); op(0x75); };
+  writer({ op, branch, mark, local, save, get, set, lex, n, s, call, field, assign, construct, argument, index: () => op(0x66,indexedPublic) });
+  for (const { placeholder, label, next } of fixups) {
+    if (!labels.has(label)) throw Error(label);
+    placeholder.writeIntLE(labels.get(label) - next, 0, 3);
+  }
+  const code = join(parts);
+  bodies.push(join(v(index, maxStack, locals, scope, scope + 10, code.length), code, v(0, 0)));
+  return index;
+}
+const iface = q('IHUDWidget', 'hudframework');
+const widget = q('JAHWidget');
+const ancestors = [['Object', ''], ['EventDispatcher', 'flash.events'], ['DisplayObject', 'flash.display'],
+  ['InteractiveObject', 'flash.display'], ['DisplayObjectContainer', 'flash.display'],
+  ['Sprite', 'flash.display'], ['MovieClip', 'flash.display']];
+const movie = q('MovieClip', 'flash.display');
+const strType = q('String'), arrayType = q('Array');
+const ifaceInit = method([], 1, null, 0);
+const api = method([strType, arrayType], 3, null);
+const ifaceClassInit = method([], 1, ({op}) => op(0x47), 0, 3);
+const widgetClassInit = method([], 1, ({op}) => { op(0xd0); op(0x30); op(0x47); }, 0, 9);
+const interfaceScript = method([], 1, ({op}) => {
+  op(0xd0); op(0x30);
+  op(0x5d, iface); op(0x20); op(0x58, 0); op(0x68, iface); op(0x47);
+}, 0, 1);
+const scriptInit = method([], 1, ({ op, lex }) => {
+  op(0xd0); op(0x30);
+  op(0x65, 0); // getscopeobject index 0 has the same byte encoding as U30 zero
+  for (const [name, pkg] of ancestors) { lex(name, pkg); op(0x30); }
+  lex('MovieClip', 'flash.display'); op(0x58, 1);
+  for (const unused of ancestors) op(0x1d);
+  op(0x68, widget);
+  op(0x47);
+}, 0, 1);
+
+const sparkNames = ['sparkOne','sparkTwo','sparkThree'];
+const heartbeatKeys = [[0,0],[0.08,1],[0.18,-0.34],[0.26,0.72],[0.39,-0.48],[0.52,0],[1,0]];
+const heartbeatCycle = Array.from({length:96}, (_, i) => {
+  const phase = i / 96;
+  const index = heartbeatKeys.findIndex(([time]) => time > phase);
+  const [start, low] = heartbeatKeys[index - 1];
+  const [end, high] = heartbeatKeys[index];
+  const progress = (phase - start) / (end - start);
+  const eased = progress * progress * (3 - 2 * progress);
+  return low + (high - low) * eased;
+});
+const slots = ['will','willBar','willHalo','willTrack','willFill','willTicks','willCap','willShown','willTarget','willPrevious','willSince','willMoving','willLabel','willPercent','view','sparks','particles',...sparkNames,'bar','capsule','interior','capsuleMask','rim','halo','track','fill','ticks','heart','heartFace','heartTrace','heartTraceMask','label','percent','color','target','shown','previous',
+  'since','lastChange','smooth','pulse','threshold','autoHide','hideDelay','menuVisible','active','initialized','pulsePhase','pulseAt','heartbeatCycle','rendered',...liquidEffect.slots];
+const instanceScope = 10;
+const ctor = method([], 1, a => {
+  const { op, n, field, assign, construct, get, set, s, call, local } = a;
+  op(0xd0); op(0x30); op(0xd0); op(0x49, 0);
+  assign('view', () => construct('Sprite', 'flash.display'));
+  local(0); field('view'); call('addChild', 1, true);
+  for (const [name,parent,type,pkg] of [
+    ['will','view','Sprite','display'],['willBar','will','Sprite','display'],
+    ['willHalo','willBar','Shape','display'],['willTrack','willBar','Shape','display'],
+    ['willFill','willBar','Shape','display'],['willTicks','willBar','Shape','display'],['willCap','willBar','Shape','display'],
+    ['willLabel','will','TextField','text'],['willPercent','will','TextField','text'],
+  ]) {
+    assign(name, () => construct(type,'flash.'+pkg));
+    field(parent); field(name); call('addChild',1,true);
+  }
+  field('will'); op(0x27); set('visible');
+  assign('willShown',()=>n(0));
+  assign('willTarget',()=>n(0));
+  for (const [name,value,x] of [['willLabel','WILL',236],['willPercent','0%',270]]) {
+    field(name); n(x); set('x');
+    field(name); n(32); set('y');
+    field(name); n(48); set('width');
+    field(name); n(20); set('height');
+    field(name); op(0x27); set('selectable');
+    field(name); construct('TextFormat','flash.text');
+    op(0x2a); s('$MAIN_Font'); set('font');
+    op(0x2a); n(13); set('size');
+    op(0x2a); op(0x26); set('bold');
+    set('defaultTextFormat');
+    field(name); n(0xc9e8ff); set('textColor');
+    field(name); s(value); set('text');
+  }
+  field('willBar'); n(39); set('y');
+  assign('sparks', () => construct('Sprite', 'flash.display'));
+  field('sparks'); op(0x27); set('visible');
+  field('sparks'); n(16.5); set('y');
+  field('view'); field('sparks'); call('addChild', 1, true);
+  for (const name of sparkNames) {
+    assign(name, () => construct('Shape', 'flash.display'));
+    field('sparks'); field(name); call('addChild', 1, true);
+  }
+  assign('bar', () => construct('Sprite', 'flash.display'));
+  field('view'); field('bar'); call('addChild', 1, true);
+  for (const [name,parent,type] of [['capsule','bar','Sprite'],['halo','capsule','Shape'],
+    ['track','capsule','Shape'],['interior','capsule','Sprite'],['capsuleMask','capsule','Shape'],['rim','capsule','Shape']]) {
+    assign(name, () => construct(type,'flash.display'));
+    field(parent); field(name); call('addChild',1,true);
+  }
+  field('interior'); field('capsuleMask'); set('mask');
+  field('rim'); n(133); set('x');
+  field('rim'); n(26); set('y');
+  for (const name of ['fill', 'ticks', 'heart', 'label', 'percent']) {
+    assign(name, () => construct(name === 'label' || name === 'percent' ? 'TextField' : name === 'heart' ? 'Sprite' : 'Shape',
+      name === 'label' || name === 'percent' ? 'flash.text' : 'flash.display'));
+    field(['fill', 'ticks'].includes(name) ? 'interior' : 'view'); field(name); call('addChild', 1, true);
+  }
+  for (const name of ['heartFace','heartTrace','heartTraceMask']) {
+    assign(name, () => construct('Shape','flash.display'));
+    field('heart'); field(name); call('addChild',1,true);
+  }
+  field('heartTrace'); field('heartTraceMask'); set('mask');
+  field('heartTraceMask'); n(-11); set('x');
+  liquidEffect.create(a);
+  assign('heartbeatCycle', () => { heartbeatCycle.forEach(n); op(0x56,heartbeatCycle.length); });
+  for (const [name, x, y, width, value] of [['label',36,-3,150,'AROUSAL'],['percent',236,12,56,'0%']]) {
+    field(name); n(x); set('x');
+    field(name); n(y); set('y');
+    field(name); n(width); set('width');
+    field(name); n(27); set('height');
+    field(name); op(0x27); set('selectable');
+    field(name); construct('TextFormat', 'flash.text');
+    op(0x2a); s('$MAIN_Font'); set('font');
+    op(0x2a); n(name === 'label' ? 14 : 16); set('size');
+    if (name === 'label') { op(0x2a); n(1.6); set('letterSpacing'); }
+    op(0x2a); op(0x26); set('bold');
+    set('defaultTextFormat');
+    field(name); s(value); set('text');
+  }
+  for (const [name,value] of Object.entries({color:0xee7799,target:0,shown:0,previous:0,since:-1000,lastChange:0,
+    threshold:20,hideDelay:5000,pulsePhase:0,pulseAt:-1,rendered:-1})) assign(name, () => n(value));
+  for (const name of ['smooth','pulse','menuVisible','particles']) assign(name, () => op(0x26));
+  for (const name of ['autoHide','active','initialized']) assign(name, () => op(0x27));
+  field('view'); n(1); set('alpha');
+  field('heart'); n(15); set('x');
+  field('heart'); n(32.5); set('y');
+  local(0); call('redraw', 0, true);
+  field('fill'); n(0); set('scaleX');
+  field('fill'); op(0x27); set('visible');
+  op(0x47);
+}, 0, instanceScope, heartbeatCycle.length + 1);
+
+// The MCM's stock pink preset keeps the original split palette. Other
+// presets supply the accent for both meters and their shared ECG.
+function willAccent({field,n,branch,mark}, key, stockColor) {
+  field('color'); n(0xee7799); branch(0x14,key+'UsePreset');
+  n(stockColor); branch(0x10,key+'AccentReady');
+  mark(key+'UsePreset'); field('color');
+  mark(key+'AccentReady');
+}
+
+const redraw = method([], 2, a => {
+  const {op, local, save, field, get, set, n, call, branch, mark} = a;
+  op(0xd0); op(0x30);
+  for (const [name,x,y,w,h,color,alpha,line] of [
+    ['halo',33,18,200,16,0xa04ee8,0.22,3],
+    ['track',36,20,194,12,0x21132d,0.96,0],
+    ['capsuleMask',37,21,192,10,0xffffff,1,0],
+    ['rim',-97,-6,194,12,0xd8ad63,0.94,0.9],
+  ]) {
+    field(name); get('graphics'); save(1);
+    local(1); call('clear',0,true);
+    local(1);
+    if (line) { n(line); n(color); n(alpha); call('lineStyle',3,true); }
+    else { n(color); n(alpha); call('beginFill',2,true); }
+    local(1); [x,y,w,h,h,h].forEach(n); call('drawRoundRect',6,true);
+    if (!line) { local(1); call('endFill',0,true); }
+  }
+  for (const [name, alpha] of [['fill',1],['ticks',0.4],['heartFace',1]]) {
+    field(name); get('graphics'); save(1);
+    local(1); call('clear', 0, true);
+    local(1);
+    if (name === 'fill' || name === 'heartFace') liquidEffect.fillColor(a,name); else field('color');
+    n(alpha); call('beginFill', 2, true);
+    if (name === 'fill') {
+      local(1); n(0); n(21); n(192); n(10); call('drawRect',4,true);
+      field('fill'); n(37); set('x');
+    } else if (name === 'ticks') {
+      for (let i = 1; i < 5; i++) {
+        local(1); n(37 + 192 * i / 5); n(22); n(1); n(8); call('drawRect',4,true);
+      }
+    } else {
+      local(1); n(0.9); n(0xd8ad63); n(0.94); call('lineStyle',3,true);
+      local(1); n(0); n(12); call('moveTo',2,true);
+      for (const segment of [[-17,2,-13,-8],[-9,-17,0,-9],[9,-17,13,-8],[17,2,0,12]]) {
+        local(1); segment.forEach(n); call('curveTo',4,true);
+      }
+    }
+    local(1); call('endFill',0,true);
+  }
+  field('heartTrace'); get('graphics'); save(1);
+  local(1); call('clear',0,true);
+  const ecgTrace = [[-11,0],[-7,0],[-5.5,-1.2],[-4,0],[-2,0],[-1,0.9],[0,-6.5],
+    [0.9,3.4],[2,0],[3.6,0],[5.8,-1.7],[7.5,0],[11,0]];
+  // Keep the trace legible even when the heart and ECG use the same preset.
+  for (const [width,shadow] of [[2.2,true],[1.15,false]]) {
+    local(1); n(width);
+    if (shadow) n(0x281323); else willAccent(a,'ecg',0xb5c9eb);
+    n(1); call('lineStyle',3,true);
+    ecgTrace.forEach(([x,y],i)=>{
+      local(1); n(x); n(y); call(i ? 'lineTo' : 'moveTo',2,true);
+    });
+  }
+  field('heartTraceMask'); get('graphics'); save(1);
+  local(1); call('clear',0,true);
+  local(1); n(0xffffff); n(1); call('beginFill',2,true);
+  local(1); [0,-8,22,14].forEach(n); call('drawRect',4,true);
+  local(1); call('endFill',0,true);
+  field('heartTrace'); op(0x27); set('visible');
+  for (const [index, name] of sparkNames.entries()) {
+    const radius = index === 1 ? 1.9 : 1.4;
+    field(name); get('graphics'); save(1);
+    local(1); call('clear',0,true);
+    local(1); field('color'); n(1); call('beginFill',2,true);
+    for (const [i,[x,y]] of [[0,-radius],[radius,0],[0,radius],[-radius,0],[0,-radius]].entries()) {
+      local(1); n(x); n(y); call(i ? 'lineTo' : 'moveTo',2,true);
+    }
+    local(1); call('endFill',0,true);
+  }
+  liquidEffect.draw(a);
+  for (const [name,color,x,width,height] of [
+    ['willHalo',0x4466dd,34,198,10],['willTrack',0x161e36,36,194,8],
+    ['willFill',0x6c9ee8,0,192,6],
+  ]) {
+    field(name); get('graphics'); save(1);
+    local(1); call('clear',0,true);
+    if (name==='willTrack') {
+      local(1); n(0.8); willAccent(a,'willRim',0xb5c9eb); n(0.95); call('lineStyle',3,true);
+    }
+    local(1);
+    if (name==='willTrack') n(color); else willAccent(a,name,color);
+    n(name==='willHalo' ? 0.20 : 1); call('beginFill',2,true);
+    local(1); [x,-height/2,width,height,height,height].forEach(n); call('drawRoundRect',6,true);
+    local(1); call('endFill',0,true);
+    if (name==='willFill') {
+      local(1); n(0xd8f5ff); n(0.62); call('beginFill',2,true);
+      local(1); [2,-2.35,188,1.15,1,1].forEach(n); call('drawRoundRect',6,true);
+      local(1); call('endFill',0,true);
+    }
+  }
+  field('willFill'); n(37); set('x');
+  field('willTicks'); get('graphics'); save(1);
+  local(1); call('clear',0,true);
+  local(1); willAccent(a,'willTicks',0xe0e9ff); n(0.30); call('beginFill',2,true);
+  for (let i=1;i<5;i++) {
+    local(1); [37+192*i/5,-2.6,0.65,5.2].forEach(n); call('drawRect',4,true);
+  }
+  local(1); call('endFill',0,true);
+  field('willCap'); get('graphics'); save(1);
+  local(1); call('clear',0,true);
+  local(1); n(0xeffbff); n(0.88); call('beginFill',2,true);
+  for (const [index,[x,y]] of [[-2.1,0],[0,-3.1],[2.1,0],[0,3.1],[-2.1,0]].entries()) {
+    local(1); n(x); n(y); call(index ? 'lineTo' : 'moveTo',2,true);
+  }
+  local(1); call('endFill',0,true);
+  field('label'); field('color'); n(0xee7799); branch(0x14,'customLabel');
+  n(0xf2ce85); branch(0x10,'labelColorReady');
+  mark('customLabel'); field('color');
+  mark('labelColorReady'); set('textColor');
+  field('percent'); field('color'); set('textColor');
+  for (const name of ['willLabel','willPercent']) {
+    field(name); willAccent(a,name,0xc9e8ff); set('textColor');
+  }
+  op(0x47);
+}, voidType, instanceScope);
+
+const wake = method([], 1, ({op, branch, mark, field, assign, local, get, s, call}) => {
+  op(0xd0); op(0x30); field('active'); branch(0x11, 'done');
+  assign('active', () => op(0x26));
+  local(0); s('enterFrame'); field('tick'); call('addEventListener',2,true);
+  mark('done'); op(0x47);
+}, voidType, instanceScope);
+
+// Invoke getTimer as a function with a null receiver.
+function now({op}) { const timer = q('getTimer','flash.utils'); op(0x5d,timer); op(0x46,timer,0); }
+
+const renderValue = method([], 1, ({op,n,s,field,set,lex,call,branch,mark,assign}) => {
+  op(0xd0); op(0x30);
+  field('shown'); field('rendered'); branch(0x13,'unchanged');
+  assign('rendered', () => field('shown'));
+  for (const name of ['fill','liquidMask']) { field(name); field('shown'); n(100); op(0xa3); set('scaleX'); }
+  field('percent'); lex('Math'); field('shown'); call('round',1); s('%'); op(0xa0); set('text');
+  mark('unchanged');
+  op(0x47);
+}, voidType, instanceScope);
+
+const process = method([strType,arrayType], 3, a => {
+  const {op, local, branch, mark, n, s, field, assign, argument, set, call, lex} = a;
+  op(0xd0); op(0x30);
+  for (const [command, label] of [['jahvalue','value'],['jahwill','willValue'],['jahnames','names'],['jahappearance','appearance'],['jahanimation','animation'],['jahmenu','menu']]) {
+    local(1); s(command); branch(0x13,label);
+  }
+  op(0x47);
+  mark('value');
+  assign('previous', () => field('shown'));
+  assign('target', () => argument(0));
+  field('initialized'); branch(0x12, 'firstValue');
+  field('smooth'); branch(0x11, 'timing');
+  mark('firstValue');
+  assign('initialized', () => op(0x26));
+  assign('shown', () => field('target'));
+  assign('previous', () => field('target'));
+  local(0); call('renderValue',0,true);
+  mark('timing');
+  assign('since', () => now(a));
+  assign('lastChange', () => field('since'));
+  branch(0x10,'done');
+
+  // 0 follows the Sex Attributes wording, 1 keeps the alternate Lust label.
+  mark('names');
+  argument(0); n(1); branch(0x13,'lustName');
+  field('label'); s('AROUSAL'); set('text');
+  branch(0x10,'done');
+  mark('lustName');
+  field('label'); s('LUST'); set('text');
+  branch(0x10,'done');
+
+  mark('willValue');
+  argument(0); n(0); branch(0x15,'hideWill');
+  assign('lastChange', () => now(a));
+  assign('willTarget', () => { lex('Math'); argument(0); n(100); call('min',2); });
+  field('will'); a.get('visible'); branch(0x12,'snapWill');
+  field('smooth'); branch(0x12,'snapWill');
+  assign('willPrevious', () => field('willShown'));
+  assign('willSince', () => now(a));
+  assign('willMoving', () => op(0x26));
+  branch(0x10,'showWill');
+  mark('snapWill');
+  assign('willShown', () => field('willTarget'));
+  assign('willMoving', () => op(0x27));
+  mark('showWill');
+  field('will'); op(0x26); set('visible');
+  local(0); call('renderWill',0,true);
+  branch(0x10,'done');
+  mark('hideWill');
+  field('will'); op(0x27); set('visible');
+  assign('willMoving', () => op(0x27));
+  branch(0x10,'done');
+
+  mark('appearance');
+  assign('color', () => argument(0));
+  for (const axis of ['scaleX','scaleY']) { field('view'); argument(1); set(axis); }
+  for (const [i, name] of ['percent','label','heart','ticks'].entries()) {
+    field(name); argument(i + 2); set('visible');
+  }
+  field('willPercent'); argument(2); set('visible');
+  field('willTicks'); argument(5); set('visible');
+  assign('vertical', () => argument(6));
+  field('vertical'); branch(0x12,'horizontal');
+  for (const [name,x,y] of [['willBar',22,251],['willLabel',1,-16],['willPercent',1,0]]) {
+    field(name); n(x); set('x'); field(name); n(y); set('y');
+  }
+  field('willBar'); n(-90); set('rotation');
+  field('bar'); n(-90); set('rotation');
+  field('bar'); n(15); set('x');
+  field('bar'); n(251); set('y');
+  field('percent'); n(54); set('x');
+  field('label'); n(54); set('x');
+  field('heart'); n(31.5); set('x');
+  field('heart'); n(232); set('y');
+  field('sparks'); n(16.5); set('x');
+  field('sparks'); n(216); set('y');
+  branch(0x10,'layoutDone');
+  mark('horizontal');
+  for (const [name,x,y] of [['willBar',0,39],['willLabel',236,32],['willPercent',270,32]]) {
+    field(name); n(x); set('x'); field(name); n(y); set('y');
+  }
+  field('willBar'); n(0); set('rotation');
+  field('bar'); n(0); set('rotation');
+  field('bar'); n(0); set('x');
+  field('bar'); n(0); set('y');
+  field('percent'); n(236); set('x');
+  field('label'); n(36); set('x');
+  field('heart'); n(15); set('x');
+  field('heart'); n(32.5); set('y');
+  field('sparks'); n(0); set('x');
+  field('sparks'); n(16.5); set('y');
+  mark('layoutDone');
+  local(0); call('redraw',0,true);
+  branch(0x10,'done');
+
+  mark('animation');
+  for (const [i,name] of ['smooth','pulse','threshold','autoHide','hideDelay','particles','liquid'].entries()) {
+    assign(name, () => { argument(i); if (i === 4) { n(1000); op(0xa2); } });
+  }
+  field('fill'); field('liquid'); op(0x96); set('visible');
+  field('liquidView'); field('liquid'); set('visible');
+  branch(0x10,'done');
+  mark('menu');
+  assign('menuVisible', () => argument(0));
+  field('menuVisible'); branch(0x12,'done');
+  assign('lastChange', () => now(a));
+  mark('done');
+  local(0); call('wake',0,true);
+  op(0x47);
+}, voidType, instanceScope);
+
+const animateLiquid = method([q('Number'),q('Number')], 6, liquidEffect.animate, voidType, instanceScope);
+
+
+
+const renderWill = method([], 1, ({op,field,n,set,lex,s,call}) => {
+  op(0xd0); op(0x30);
+  field('willFill'); field('willShown'); n(100); op(0xa3); set('scaleX');
+  field('willCap'); n(37); field('willShown'); n(1.92); op(0xa2); op(0xa0); set('x');
+  field('willCap'); field('willShown'); n(0); op(0xab); op(0x96); set('visible');
+  field('willHalo'); n(0.58); field('willShown'); n(0.0042); op(0xa2); op(0xa0); set('alpha');
+  field('willPercent'); lex('Math'); field('willShown'); call('round',1); s('%'); op(0xa0); set('text');
+  op(0x47);
+}, voidType, instanceScope);
+
+const tick = method([q('Event','flash.events')], 9, a => {
+  const {op, n, s, field, assign, local, save, get, set, lex, call, mark, branch, index} = a;
+  op(0xd0); op(0x30);
+  now(a); save(2);
+  local(2); field('since'); op(0xa1); n(250); op(0xa3); save(3);
+  field('smooth'); branch(0x12,'snap');
+  local(3); n(1); branch(0x18,'snap');
+  assign('shown',() => {
+    field('previous'); field('target'); field('previous'); op(0xa1); local(3); op(0xa2); op(0xa0);
+  });
+  branch(0x10,'draw');
+  mark('snap'); assign('shown',()=>field('target')); n(1); save(3);
+  mark('draw');
+  local(0); call('renderValue',0,true);
+  field('willMoving'); branch(0x12,'willFrameDone');
+  lex('Math'); n(1); local(2); field('willSince'); op(0xa1); n(340); op(0xa3); call('min',2); save(8);
+  assign('willShown', () => {
+    field('willPrevious'); field('willTarget'); field('willPrevious'); op(0xa1);
+    local(8); n(2); local(8); op(0xa1); op(0xa2); op(0xa2); op(0xa0);
+  });
+  local(0); call('renderWill',0,true);
+  local(8); n(1); branch(0x15,'willFrameDone');
+  assign('willMoving', () => op(0x27));
+  mark('willFrameDone');
+  n(0); save(4);
+  field('menuVisible'); branch(0x12,'opacity');
+  field('autoHide'); branch(0x12,'show');
+  local(2); field('lastChange'); op(0xa1); field('hideDelay'); branch(0x18,'opacity');
+  mark('show'); n(1); save(4);
+  mark('opacity');
+  field('view'); get('alpha'); save(5);
+  field('view');
+  lex('Math'); n(0); lex('Math'); n(1);
+  local(5); local(4); local(5); branch(0x13,'sameAlpha');
+  local(4); n(1); branch(0x13,'fadeIn');
+  n(0.16); op(0xa1); branch(0x10,'limitAlpha');
+  mark('fadeIn'); n(0.16); op(0xa0); branch(0x10,'limitAlpha');
+  mark('sameAlpha');
+  mark('limitAlpha'); call('min',2); call('max',2); set('alpha');
+  field('heart'); n(1); set('scaleX');
+  field('heart'); n(1); set('scaleY');
+  field('heartTrace'); op(0x27); set('visible');
+  field('sparks'); op(0x27); set('visible');
+  field('capsule'); n(0); set('x');
+  field('capsule'); n(0); set('y');
+  field('capsule'); n(1); set('scaleX');
+  field('capsule'); n(1); set('scaleY');
+  field('halo'); n(0.55); set('alpha');
+  local(4); branch(0x12,'maybeSleep');
+  field('liquid'); branch(0x12,'heartOnly');
+  field('shown'); n(0); branch(0x17,'hasEffects');
+  mark('heartOnly');
+  field('heart'); get('visible'); branch(0x12,'maybeSleep');
+  field('pulse'); branch(0x11,'hasEffects');
+  field('particles'); branch(0x12,'maybeSleep');
+  mark('hasEffects');
+  const tiers = [[2600,0.035],[1900,0.05],[1300,0.07],[850,0.09]];
+  for (const [edge,rank] of [[90,3],[70,2],[40,1]]) {
+    field('target'); n(edge); branch(0x18,'pulse'+rank);
+  }
+  for (const [rank,[period,amplitude]] of tiers.entries()) {
+    mark('pulse'+rank); n(period); save(6); n(amplitude); save(7);
+    branch(0x10,'advancePulse');
+  }
+  mark('advancePulse');
+  field('liquid'); branch(0x12,'onlyHeartPhase');
+  field('shown'); n(0); branch(0x17,'updatePhase');
+  mark('onlyHeartPhase');
+  field('pulse'); branch(0x11,'updatePhase');
+  field('particles'); branch(0x12,'maybeSleep');
+  local(7); n(0.07); branch(0x15,'maybeSleep');
+  mark('updatePhase');
+  field('pulseAt'); n(0); branch(0x15,'savePulseTime');
+  // Keep the phase continuous when switching tiers. Ignore long frame gaps.
+  assign('pulsePhase', () => {
+    field('pulsePhase'); lex('Math'); n(100); local(2); field('pulseAt'); op(0xa1);
+    call('min',2); n(2 * Math.PI); op(0xa2); local(6); op(0xa3); op(0xa0);
+  });
+  mark('savePulseTime');
+  assign('pulseAt', () => local(2));
+  field('heartbeatCycle'); field('pulsePhase'); n(2 * Math.PI); op(0xa3); n(1); op(0xa4);
+  n(heartbeatCycle.length); op(0xa2); op(0x74); index(); save(8);
+  field('halo'); n(0.55); local(7); n(4); op(0xa2); op(0xa0); set('alpha');
+  field('liquid'); branch(0x12,'drawHeart');
+  field('shown'); n(0); branch(0x16,'drawHeart');
+  local(0); local(7); local(2); call('animateLiquid',2,true);
+  field('target'); n(100); branch(0x14,'drawHeart');
+  // Pressure vibrates continuously on its own clock, even between heartbeats.
+  lex('Math'); local(2); n(540); op(0xa4); n(2 * Math.PI / 540); op(0xa2); call('sin',1);
+  n(0.5); op(0xa2); n(0.5); op(0xa0); save(5);
+  for (const [scale, position, expansion, center, shake, period] of [
+    ['scaleX','x',0.008,133,1.75,146],
+    ['scaleY','y',0.16,26,1.12,103],
+  ]) {
+    field('capsule'); n(1); local(5); n(expansion); op(0xa2); op(0xa0); set(scale);
+    field('capsule'); lex('Math'); local(2); n(period); op(0xa4);
+    n(2 * Math.PI / period); op(0xa2); call('sin',1); n(shake); op(0xa2);
+    local(5); n(center * expansion); op(0xa2); op(0xa1); set(position);
+  }
+  field('halo'); local(5); n(0.15); op(0xa2); n(0.85); op(0xa0); set('alpha');
+  mark('drawHeart');
+  field('heart'); get('visible'); branch(0x12,'done');
+  field('pulse'); branch(0x12,'drawSparks');
+  local(8); local(7); op(0xa2); n(1.55); op(0xa2); save(5);
+  field('heart'); local(5); n(1); op(0xa0); set('scaleX');
+  field('heart'); local(5); n(1.12); op(0xa2); n(1); op(0xa0); set('scaleY');
+  field('pulsePhase'); n(2 * Math.PI); op(0xa3); n(1); op(0xa4); save(8);
+  local(8); n(0.82); branch(0x18,'drawSparks');
+  field('heartTrace'); op(0x26); set('visible');
+  // Keep the completed sweep visible while it fades, then leave the heart empty.
+  field('heartTrace'); lex('Math'); n(1); n(0.82); local(8); op(0xa1); n(0.30); op(0xa3);
+  call('min',2); set('alpha');
+  field('heartTraceMask'); lex('Math'); local(8); n(0.52); op(0xa3); n(1); call('min',2); set('scaleX');
+  field('heartTrace'); n(0.55); local(7); n(4.4); op(0xa2); op(0xa0); set('scaleY');
+  mark('drawSparks');
+  field('particles'); branch(0x12,'done');
+  field('target'); field('threshold'); branch(0x15,'done');
+  local(7); n(0.07); branch(0x15,'done');
+  field('sparks'); op(0x26); set('visible');
+  for (const [index,name] of sparkNames.entries()) {
+    if (index === 2) {
+      field(name); n(0); set('alpha');
+      local(7); n(0.09); branch(0x15,'done');
+    }
+    // Fixed pool with staggered phases. The spark rises and fades in place.
+    field('pulsePhase'); n(2 * Math.PI); op(0xa3); n(index / 3); op(0xa0); n(1); op(0xa4); save(8);
+    field(name); n([10,20,15][index]); local(8); n([-6,7,2][index]); op(0xa2); op(0xa0); set('x');
+    field(name); n([13,12,10][index]); local(8); n(18); op(0xa2); op(0xa1); set('y');
+    field(name); lex('Math'); local(8); n(Math.PI); op(0xa2); call('sin',1); n(0.6); op(0xa2); set('alpha');
+  }
+  op(0x47);
+  mark('maybeSleep');
+  assign('pulseAt', () => n(-1));
+  assign('pulsePhase', () => n(0));
+  local(3); n(1); branch(0x15,'done');
+  field('view'); get('alpha'); local(4); branch(0x14,'done');
+  local(4); branch(0x12,'sleep');
+  field('autoHide'); branch(0x11,'done');
+  mark('sleep');
+  field('willMoving'); branch(0x11,'done');
+  assign('active',()=>op(0x27));
+  local(0); s('enterFrame'); field('tick'); call('removeEventListener',2,true);
+  mark('done'); op(0x47);
+}, voidType, instanceScope);
+
+const methodTrait = (name, id, pkg, kind) => join(v(q(name,pkg,kind)), bytes(1), v(0,id));
+const slot = name => join(v(q(name)),bytes(0),v(0,0,0));
+const classTrait = (name,id) => join(v(name),bytes(4),v(0,id));
+const instances = [
+  join(v(iface,0),bytes(5),v(0,ifaceInit),list([methodTrait('processMessage',api,'hudframework:IHUDWidget',0x08)])),
+  join(v(widget,movie),bytes(1),v(1,iface,ctor),list([
+    ...slots.map(slot),methodTrait('redraw',redraw),methodTrait('wake',wake),methodTrait('tick',tick),
+    methodTrait('processMessage',process),methodTrait('renderValue',renderValue),methodTrait('renderWill',renderWill),methodTrait('animateLiquid',animateLiquid)])),
+];
+const scripts = [join(v(interfaceScript),list([classTrait(iface,0)])),
+  join(v(scriptInit),list([classTrait(widget,1)]))];
+const publicNamespace = ns();
+const abc = join(u16(16),u16(46),v(1,1),pool(doubles),pool(strings),pool(namespaces),v(2,1,publicNamespace),
+  pool(names),list(methodInfo),v(0),list(instances),v(ifaceClassInit,0,widgetClassInit,0),list(scripts),list(bodies));
+
+function tag(code, data = Buffer.alloc(0)) {
+  return data.length < 63 ? join(u16(code * 64 + data.length),data) : join(u16(code * 64 + 63),u32(data.length),data);
+}
+function rectangle(width, height) {
+  const widthBits = Math.ceil(Math.log2(Math.max(width,height) + 1)) + 1;
+  const bin = widthBits.toString(2).padStart(5,'0') + [0,width,0,height].map(n=>n.toString(2).padStart(widthBits,'0')).join('');
+  return Buffer.from(bin.padEnd(Math.ceil(bin.length/8)*8,'0').match(/.{8}/g).map(x=>parseInt(x,2)));
+}
+const body = join(rectangle(6400,5000),u16(30*256),u16(1),tag(69,u32(0x18)),
+  tag(82,join(u32(0),cstr('JAHWidget'),abc)),tag(76,join(u16(1),u16(0),cstr('JAHWidget'))),tag(1),tag(0));
+const target = path.join(__dirname,'..','Build','MO2','Interface','JacksArousalHUD','Widget.swf');
+fs.mkdirSync(path.dirname(target),{recursive:true});
+fs.writeFileSync(target,join(Buffer.from('FWS'),bytes(17),u32(body.length+8),body));

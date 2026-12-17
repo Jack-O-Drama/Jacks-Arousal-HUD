@@ -1,0 +1,6 @@
+*.pex
+Build/*.zip
+Build/MO2/Scripts/
+References/
+Tests/papyrus.log
+node_modules/
