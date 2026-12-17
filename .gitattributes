@@ -5,3 +5,4 @@
 *.swf binary
 *.esp binary
 *.ini text eol=crlf
+*.gif binary

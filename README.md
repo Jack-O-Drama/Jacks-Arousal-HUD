@@ -1,8 +1,12 @@
 # Jack's Arousal HUD
 
-> Version 1.0.0 is still being tested in game. There is no release to download yet.
-
 Shows your character's Arousal and Will from Sex Attributes on the Fallout 4 HUD.
+
+**[Download the latest release](https://github.com/Jack-O-Drama/Jacks-Arousal-HUD/releases/latest)**
+
+![Vertical layout filling from 0 to 100](Media/Arousal_HUD_fill.gif)
+
+![Horizontal layout](Media/Arousal_HUD_horizontal.gif)
 
 - Liquid Arousal bar with a heart that beats faster at 40, 70 and 90, plus a pressure effect at 100
 - Will bar, which can be turned off
