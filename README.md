@@ -58,3 +58,7 @@ The Creation Kit compiler writes your Windows user name, computer name and folde
 ## Credits
 
 - HUDFramework, Mod Configuration Menu and Sex Attributes belong to their authors
+
+## License
+
+[MIT](LICENSE). You can reuse, port or translate this mod as long as you keep the copyright notice.
