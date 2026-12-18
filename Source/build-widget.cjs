@@ -157,7 +157,7 @@ const ctor = method([], 1, a => {
   field('will'); op(0x27); set('visible');
   assign('willShown',()=>n(0));
   assign('willTarget',()=>n(0));
-  for (const [name,value,x] of [['willLabel','WILL',236],['willPercent','0%',280]]) {
+  for (const [name,value,x] of [['willLabel','WILL',236],['willPercent','0%',266]]) {
     field(name); n(x); set('x');
     field(name); n(32); set('y');
     field(name); n(48); set('width');
@@ -439,8 +439,7 @@ const redraw = method([], 2, a => {
     if (side === 'left') {
       pathTo('moveTo',[f(tip)]);
       for (const [c,p] of leftSegments) pathTo('curveTo',[f(c),f(p)]);
-      for (const p of crack.slice(1).reverse().slice(1)) pathTo('lineTo',[f(p)]);
-      pathTo('lineTo',[f(tip)]);
+      for (const p of crack.slice(1)) pathTo('lineTo',[f(p)]);
     } else {
       pathTo('moveTo',[f(notch)]);
       for (const [c,p] of rightSegments) pathTo('curveTo',[f(c),f(p)]);
@@ -454,7 +453,63 @@ const redraw = method([], 2, a => {
     local(1); n(0); n(0); n(0); call('lineStyle',3,true);
   };
   // angle, spread and drop of each half per level (level 1 and 2 are still whole).
-  const breaks = {3:[9,0.5,0],4:[15,0.9,0.2],5:[21,1.3,0.5]};
+  const breaks = {3:[9,0.5,0]};
+  // Levels 4 and 5 shatter: the outline is cut into wedges around an impact
+  // point, and each piece is pushed outward and turned a little.
+  const outline = (() => {
+    const pts = [tip];
+    let from = tip;
+    for (const [c,p] of [...leftSegments,...rightSegments]) {
+      for (let i = 1; i <= 10; i++) {
+        const t = i/10, u = 1-t;
+        pts.push([u*u*from[0]+2*u*t*c[0]+t*t*p[0], u*u*from[1]+2*u*t*c[1]+t*t*p[1]]);
+      }
+      from = p;
+    }
+    return pts;
+  })();
+  const clip = (poly, nx, ny, cx, cy) => {
+    const out = [], side = ([x,y]) => nx*(x-cx) + ny*(y-cy);
+    poly.forEach((p,i) => {
+      const q = poly[(i+1) % poly.length], sp = side(p), sq = side(q);
+      if (sp >= 0) out.push(p);
+      if ((sp >= 0) !== (sq >= 0)) { const t = sp/(sp-sq); out.push([p[0]+(q[0]-p[0])*t, p[1]+(q[1]-p[1])*t]); }
+    });
+    return out;
+  };
+  const shatter = {5: {center:[0.2,0.6], cuts:[-92,-48,-5,40,88,128,172,222], push:1.35, turn:11}};
+  // Level 4: the halves split again, each into an upper and a lower piece.
+  const side = (poly, [x1,y1], [x2,y2], sign) => clip(poly, -(y2-y1)*sign, (x2-x1)*sign, x1, y1);
+  const place = (poly, dx, dy, angle) => {
+    const gx = poly.reduce((s,p)=>s+p[0],0)/poly.length, gy = poly.reduce((s,p)=>s+p[1],0)/poly.length, r = angle*Math.PI/180;
+    return poly.map(([x,y]) => [gx + (x-gx)*Math.cos(r) - (y-gy)*Math.sin(r) + dx, gy + (x-gx)*Math.sin(r) + (y-gy)*Math.cos(r) + dy]);
+  };
+  const crackLine = [[0.3,-3.2],[-0.3,6.1]], leftCut = [[-7,0.6],[0,-0.9]], rightCut = [[0,2.2],[7,-1.4]];
+  const quarters = () => {
+    // The outline runs tip, left side, notch (index 20), right side, tip.
+    const left = [...outline.slice(0,21), ...crack.slice(1,-1)];
+    const right = [...outline.slice(20), ...crack.slice(1,-1).reverse()];
+    return [
+      place(side(left, ...leftCut, -1), -2.0, -0.7, -16),
+      place(side(left, ...leftCut, 1), -1.3, 0.9, -6),
+      place(side(right, ...rightCut, -1), 2.0, -0.7, 16),
+      place(side(right, ...rightCut, 1), 1.2, 1.0, 8),
+    ];
+  };
+  const pieces = level => {
+    if (level === 4) return quarters();
+    const {center:[cx,cy],cuts,push,turn} = shatter[level];
+    return cuts.map((a1,i) => {
+      const a2 = i+1 < cuts.length ? cuts[i+1] : cuts[0]+360;
+      const r1 = a1*Math.PI/180, r2 = a2*Math.PI/180, mid = (r1+r2)/2;
+      let poly = clip(outline, -Math.sin(r1), Math.cos(r1), cx, cy);
+      poly = clip(poly, Math.sin(r2), -Math.cos(r2), cx, cy);
+      const gx = poly.reduce((s,p)=>s+p[0],0)/poly.length, gy = poly.reduce((s,p)=>s+p[1],0)/poly.length;
+      const r = (i % 2 ? 1 : -1) * turn * Math.PI/180;
+      const dx = Math.cos(mid)*push, dy = Math.sin(mid)*push;
+      return poly.map(([x,y]) => [gx + (x-gx)*Math.cos(r) - (y-gy)*Math.sin(r) + dx, gy + (x-gx)*Math.sin(r) + (y-gy)*Math.cos(r) + dy]);
+    }).filter(poly => poly.length >= 3);
+  };
   for (const k of badgeStats) {
     const color = stats[k][1];
     const id = part => 'stat'+k+part;
@@ -479,14 +534,18 @@ const redraw = method([], 2, a => {
           fill(0xffffff,0.4); local(1); n(-3.6); n(-2.1); n(1.2); call('drawCircle',3,true); end();
           // Level 1 is a single crack from the notch. Level 2 runs to the tip with a branch.
           stroke(level === 1 ? [notch,[-0.9,-1.4],[0.4,-0.2]] : crack, level === 1 ? 0.9 : 1.1);
-        } else {
+        } else if (level === 3) {
           const [angle,spread,drop] = breaks[level];
           const L = move(-angle,-spread,drop), R = move(angle,spread,drop);
           fill(c); half('left',L); end();
           fill(c); half('right',R); end();
           fill(0xffffff,0.35); local(1); n(L([-3.6,-2.1])[0]); n(L([-3.6,-2.1])[1]); n(1.1); call('drawCircle',3,true); end();
-          // Level 4 loses a chip from the top of the right half.
-          if (level === 4) { fill(c); draw([[0.4,-4.9],[1.9,-5.6],[1.5,-3.9],[0.4,-4.9]]); end(); }
+        } else {
+          for (const [i,poly] of pieces(level).entries()) {
+            fill(c, level === 5 && i % 3 === 1 ? 0.8 : 1);
+            draw([...poly, poly[0]].map(([x,y]) => [Math.round(x*100)/100, Math.round(y*100)/100]));
+            end();
+          }
         }
       }
       // Loose shards for the top level. They drift a little in the tick.
@@ -755,7 +814,7 @@ const process = method([strType,arrayType], 5, a => {
   field('stat1Value'); n(116); set('x'); field('stat1Value'); n(42); set('y');
   branch(0x10,'layoutDone');
   mark('horizontal');
-  for (const [name,x,y] of [['willBar',0,39],['willLabel',236,32],['willPercent',280,32]]) {
+  for (const [name,x,y] of [['willBar',0,39],['willLabel',236,32],['willPercent',266,32]]) {
     field(name); n(x); set('x'); field(name); n(y); set('y');
   }
   field('willBar'); n(0); set('rotation');
