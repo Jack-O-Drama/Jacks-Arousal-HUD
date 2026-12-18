@@ -345,10 +345,51 @@ for(let i=0;i<8;i++) frame(33);
 assert.equal(screen.view.alpha,1);
 for(let i=0;i<120;i++) frame(33);
 assert.equal(screen.view.alpha,0);
+// Optional stats: hidden until the controller sends them, then stacked in order.
+send(3,0,0,20,0,2,0,0);
+send(2,0xee7799,1,1,1,1,1,0);
+for (const k of [0,1,2,3]) assert.equal(screen['stat'+k].visible,false);
+assert.deepEqual([0,1,2,3].map(k=>screen['stat'+k+'Name'].text),['ESTEEM','SPIRIT','TRAUMA','INTOX']);
+screen.processMessage('jahwill',['40']);
+screen.processMessage('jahstat',['0','62.4','62%','0']);
+screen.processMessage('jahstat',['3','60','3/5','1']);
+assert.equal(screen.stat0.visible,true);
+assert.equal(screen.stat0Fill.scaleX,0.624);
+assert.equal(screen.stat0Value.text,'62%');
+assert.equal(screen.stat0.y,53);
+assert.equal(screen.stat3.y,67);
+assert.equal(screen.stat3Fill.scaleX,0.6);
+assert.equal(screen.stat3Value.text,'3/5');
+assert.equal(screen.stat1.visible,false);
+// Without the Will bar, the first stat takes its row.
+screen.processMessage('jahwill',['-1']);
+screen.processMessage('jahstat',['0','62.4','62%','0']);
+assert.equal(screen.stat0.y,39);
+screen.processMessage('jahstat',['0','-1','-','-1']);
+assert.equal(screen.stat0.visible,false);
+// Values above the cap and the vertical layout.
+send(2,0xee7799,1,1,1,1,1,1);
+screen.processMessage('jahstat',['2','140','5/5','0']);
+assert.equal(screen.stat2Fill.scaleX,1);
+assert.equal(screen.stat2.y,266);
+assert.deepEqual([screen.stat2Bar.x,screen.stat2Bar.scaleX,screen.stat2Value.x],[45.4,0.35,130]);
+send(2,0xee7799,1,0,1,1,0,0);
+assert.deepEqual([screen.stat2Bar.x,screen.stat2Bar.scaleX,screen.stat2Name.x,screen.stat2Value.x],[0,1,236,294]);
+assert.equal(screen.stat2Value.visible,0);
+assert.equal(screen.stat2Ticks.visible,0);
+send(2,0xee7799,1,1,1,1,1,0);
+// A stat change wakes the HUD while Auto Hide is on.
+send(3,0,0,20,1,2,0,0);
+for(let i=0;i<120;i++) frame(33);
+assert.equal(screen.view.alpha,0);
+screen.processMessage('jahstat',['1','55','55%','0']);
+for(let i=0;i<8;i++) frame(33);
+assert.equal(screen.view.alpha,1);
+send(3,1,0,20,0,2,0,0);
 const pexFile = path.join(build,'Scripts','JAH_Controller.pex');
 if (fs.existsSync(pexFile)) {
   const pex = fs.readFileSync(pexFile);
-  assert.ok(pex.includes(Buffer.from('GetValue')) && pex.includes(Buffer.from('jahnames')));
+  assert.ok(pex.includes(Buffer.from('GetValue')) && pex.includes(Buffer.from('jahnames')) && pex.includes(Buffer.from('jahstat')));
   assert.ok(!pex.includes(Buffer.from('ModifyArousal')) && !pex.includes(Buffer.from('SetValue')));
   assert.ok(!pex.includes(Buffer.from('carnage')),'Stale Wasteland Desires script');
 } else console.log('NOTE: JAH_Controller.pex is not compiled yet. Run BUILD.bat');
@@ -379,4 +420,4 @@ for(const control of [...config.content,...config.pages.flatMap(p=>p.content)]){
   }
   if(control.action) assert.ok(controller.includes('Function '+control.action.function+'()'));
 }
-console.log('OK: HUDFramework interface, emitted widget behavior, fractional values, pulse, particles, fade, MCM defaults and quest binding');
+console.log('OK: HUDFramework interface, emitted widget behavior, fractional values, pulse, particles, fade, extra stats, MCM defaults and quest binding');

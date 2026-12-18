@@ -10,6 +10,7 @@ Shows your character's Arousal and Will from Sex Attributes on the Fallout 4 HUD
 
 - Liquid Arousal bar with a heart that beats faster at 40, 70 and 90, plus a pressure effect at 100
 - Will bar, which can be turned off
+- Optional bars for Self-Esteem, Spirit, Trauma and Intoxication
 - Horizontal or vertical layout, each with its own position
 - Color presets or custom RGB, scale, opacity and auto hide
 - Read only: it never changes your Sex Attributes values
@@ -22,11 +23,13 @@ Shows your character's Arousal and Will from Sex Attributes on the Fallout 4 HUD
 - Mod Configuration Menu (MCM)
 - Sex Attributes (FPAttributes.esp)
 
-Developed on Fallout 4 1.10.163. Other game versions have not been tested.
+Developed on Fallout 4 1.10.163. Users report it also works on 1.11.221.
 
 ## Install
 
 Install with your mod manager, enable JacksArousalHUD.esp and load a save. The options are in MCM under Jack's Arousal HUD.
+
+The extra stats are off by default. Turn them on in MCM under Extra Stats. Trauma and Intoxication are levels from 0 to 5.
 
 If you use FallUI HUD, let its HUDMenu.swf win over the one from HUDFramework.
 

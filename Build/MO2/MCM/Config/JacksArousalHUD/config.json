@@ -200,6 +200,47 @@
       ]
     },
     {
+      "pageDisplayName": "Extra Stats",
+      "content": [
+        {
+          "text": "Thin bars for other Sex Attributes stats. Trauma and Intoxication are levels from 0 to 5.",
+          "type": "text"
+        },
+        {
+          "id": "bEsteem:Main",
+          "text": "Show Self-Esteem",
+          "type": "switcher",
+          "valueOptions": {
+            "sourceType": "ModSettingBool"
+          }
+        },
+        {
+          "id": "bSpirit:Main",
+          "text": "Show Spirit",
+          "type": "switcher",
+          "valueOptions": {
+            "sourceType": "ModSettingBool"
+          }
+        },
+        {
+          "id": "bTrauma:Main",
+          "text": "Show Trauma",
+          "type": "switcher",
+          "valueOptions": {
+            "sourceType": "ModSettingBool"
+          }
+        },
+        {
+          "id": "bIntox:Main",
+          "text": "Show Intoxication",
+          "type": "switcher",
+          "valueOptions": {
+            "sourceType": "ModSettingBool"
+          }
+        }
+      ]
+    },
+    {
       "pageDisplayName": "Animation",
       "content": [
         {

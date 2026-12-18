@@ -121,7 +121,11 @@ const heartbeatCycle = Array.from({length:96}, (_, i) => {
   const eased = progress * progress * (3 - 2 * progress);
   return low + (high - low) * eased;
 });
-const slots = ['will','willBar','willHalo','willTrack','willFill','willTicks','willCap','willShown','willTarget','willPrevious','willSince','willMoving','willLabel','willPercent','view','sparks','particles',...sparkNames,'bar','capsule','interior','capsuleMask','rim','halo','track','fill','ticks','heart','heartFace','heartTrace','heartTraceMask','label','percent','color','target','shown','previous',
+// Optional Sex Attributes stats shown as thin bars under the main meters.
+const stats = [['ESTEEM',0x5fd3c4,0xc4f4ee],['SPIRIT',0xb48cff,0xe2d6ff],['TRAUMA',0xe0565b,0xffc3c5],['INTOX',0xe8a33c,0xffe1b0]];
+const statParts = ['','Bar','Track','Fill','Ticks','Name','Value'];
+const statSlots = stats.flatMap((_,k)=>statParts.map(part=>'stat'+k+part));
+const slots = [...statSlots,'statRows','statFills','statValues','will','willBar','willHalo','willTrack','willFill','willTicks','willCap','willShown','willTarget','willPrevious','willSince','willMoving','willLabel','willPercent','view','sparks','particles',...sparkNames,'bar','capsule','interior','capsuleMask','rim','halo','track','fill','ticks','heart','heartFace','heartTrace','heartTraceMask','label','percent','color','target','shown','previous',
   'since','lastChange','smooth','pulse','threshold','autoHide','hideDelay','menuVisible','active','initialized','pulsePhase','pulseAt','heartbeatCycle','rendered',...liquidEffect.slots];
 const instanceScope = 10;
 const ctor = method([], 1, a => {
@@ -156,6 +160,32 @@ const ctor = method([], 1, a => {
     field(name); s(value); set('text');
   }
   field('willBar'); n(39); set('y');
+  for (const [k,[name]] of stats.entries()) {
+    const id = part => 'stat'+k+part;
+    for (const [part,parent,type,pkg] of [['','view','Sprite','display'],['Bar','','Sprite','display'],
+      ['Track','Bar','Shape','display'],['Fill','Bar','Shape','display'],['Ticks','Bar','Shape','display'],
+      ['Name','','TextField','text'],['Value','','TextField','text']]) {
+      assign(id(part), () => construct(type,'flash.'+pkg));
+      field(parent === 'view' ? 'view' : id(parent)); field(id(part)); call('addChild',1,true);
+    }
+    field(id('')); op(0x27); set('visible');
+    field(id('Fill')); n(37); set('x');
+    field(id('Fill')); n(0); set('scaleX');
+    for (const [part,text,width] of [['Name',name,62],['Value','0%',56]]) {
+      field(id(part)); n(width); set('width');
+      field(id(part)); n(20); set('height');
+      field(id(part)); op(0x27); set('selectable');
+      field(id(part)); construct('TextFormat','flash.text');
+      op(0x2a); s('$MAIN_Font'); set('font');
+      op(0x2a); n(13); set('size');
+      op(0x2a); op(0x26); set('bold');
+      set('defaultTextFormat');
+      field(id(part)); s(text); set('text');
+    }
+  }
+  for (const [list,part] of [['statRows',''],['statFills','Fill'],['statValues','Value']]) {
+    assign(list, () => { stats.forEach((_,k)=>field('stat'+k+part)); op(0x56,stats.length); });
+  }
   assign('sparks', () => construct('Sprite', 'flash.display'));
   field('sparks'); op(0x27); set('visible');
   field('sparks'); n(16.5); set('y');
@@ -313,6 +343,29 @@ const redraw = method([], 2, a => {
     }
   }
   field('willFill'); n(37); set('x');
+  for (const [k,[,color,text]] of stats.entries()) {
+    const id = part => 'stat'+k+part;
+    field(id('Track')); get('graphics'); save(1);
+    local(1); call('clear',0,true);
+    local(1); n(0.8); n(color); n(0.85); call('lineStyle',3,true);
+    local(1); n(0x161e36); n(1); call('beginFill',2,true);
+    local(1); [36,-4,194,8,8,8].forEach(n); call('drawRoundRect',6,true);
+    local(1); call('endFill',0,true);
+    field(id('Fill')); get('graphics'); save(1);
+    local(1); call('clear',0,true);
+    local(1); n(color); n(1); call('beginFill',2,true);
+    local(1); [0,-3,192,6,6,6].forEach(n); call('drawRoundRect',6,true);
+    local(1); call('endFill',0,true);
+    local(1); n(0xffffff); n(0.35); call('beginFill',2,true);
+    local(1); [2,-2.2,188,1.1,1,1].forEach(n); call('drawRoundRect',6,true);
+    local(1); call('endFill',0,true);
+    field(id('Ticks')); get('graphics'); save(1);
+    local(1); call('clear',0,true);
+    local(1); n(0xe0e9ff); n(0.30); call('beginFill',2,true);
+    for (let i=1;i<5;i++) { local(1); [37+192*i/5,-2.6,0.65,5.2].forEach(n); call('drawRect',4,true); }
+    local(1); call('endFill',0,true);
+    for (const part of ['Name','Value']) { field(id(part)); n(text); set('textColor'); }
+  }
   field('willTicks'); get('graphics'); save(1);
   local(1); call('clear',0,true);
   local(1); willAccent(a,'willTicks',0xe0e9ff); n(0.30); call('beginFill',2,true);
@@ -358,10 +411,10 @@ const renderValue = method([], 1, ({op,n,s,field,set,lex,call,branch,mark,assign
   op(0x47);
 }, voidType, instanceScope);
 
-const process = method([strType,arrayType], 3, a => {
-  const {op, local, branch, mark, n, s, field, assign, argument, set, call, lex} = a;
+const process = method([strType,arrayType], 4, a => {
+  const {op, local, save, get, index, branch, mark, n, s, field, assign, argument, set, call, lex} = a;
   op(0xd0); op(0x30);
-  for (const [command, label] of [['jahvalue','value'],['jahwill','willValue'],['jahnames','names'],['jahappearance','appearance'],['jahanimation','animation'],['jahmenu','menu']]) {
+  for (const [command, label] of [['jahvalue','value'],['jahwill','willValue'],['jahnames','names'],['jahappearance','appearance'],['jahanimation','animation'],['jahmenu','menu'],['jahstat','stat']]) {
     local(1); s(command); branch(0x13,label);
   }
   op(0x47);
@@ -411,6 +464,28 @@ const process = method([strType,arrayType], 3, a => {
   assign('willMoving', () => op(0x27));
   branch(0x10,'done');
 
+  // jahstat: index | fill 0-100, or -1 to hide | text | row among the shown stats.
+  mark('stat');
+  field('statRows'); argument(0); index(); save(3);
+  argument(1); n(0); branch(0x15,'hideStat');
+  local(3); op(0x26); set('visible');
+  field('statFills'); argument(0); index(); lex('Math'); argument(1); n(100); call('min',2); n(100); op(0xa3); set('scaleX');
+  field('statValues'); argument(0); index(); local(2); get('2'); set('text');
+  local(3); field('vertical'); branch(0x12,'statRowHorizontal');
+  // Vertical: compact rows under the heart.
+  n(266); argument(3); n(16); op(0xa2); op(0xa0); branch(0x10,'statRowY');
+  // Horizontal: stacked under the Will bar, or in its place when it is hidden.
+  mark('statRowHorizontal');
+  n(39); field('will'); get('visible'); branch(0x12,'statNoWill'); n(14); op(0xa0);
+  mark('statNoWill');
+  argument(3); n(14); op(0xa2); op(0xa0);
+  mark('statRowY'); set('y');
+  assign('lastChange', () => now(a));
+  branch(0x10,'done');
+  mark('hideStat');
+  local(3); op(0x27); set('visible');
+  branch(0x10,'done');
+
   mark('appearance');
   assign('color', () => argument(0));
   for (const axis of ['scaleX','scaleY']) { field('view'); argument(1); set(axis); }
@@ -419,6 +494,10 @@ const process = method([strType,arrayType], 3, a => {
   }
   field('willPercent'); argument(2); set('visible');
   field('willTicks'); argument(5); set('visible');
+  for (const k of stats.keys()) {
+    field('stat'+k+'Value'); argument(2); set('visible');
+    field('stat'+k+'Ticks'); argument(5); set('visible');
+  }
   assign('vertical', () => argument(6));
   field('vertical'); branch(0x12,'horizontal');
   for (const [name,x,y] of [['willBar',22,251],['willLabel',1,-16],['willPercent',1,0]]) {
@@ -434,6 +513,11 @@ const process = method([strType,arrayType], 3, a => {
   field('heart'); n(232); set('y');
   field('sparks'); n(16.5); set('x');
   field('sparks'); n(216); set('y');
+  for (const k of stats.keys()) {
+    field('stat'+k+'Bar'); n(45.4); set('x'); field('stat'+k+'Bar'); n(0.35); set('scaleX');
+    field('stat'+k+'Name'); n(0); set('x'); field('stat'+k+'Name'); n(-8); set('y');
+    field('stat'+k+'Value'); n(130); set('x'); field('stat'+k+'Value'); n(-8); set('y');
+  }
   branch(0x10,'layoutDone');
   mark('horizontal');
   for (const [name,x,y] of [['willBar',0,39],['willLabel',236,32],['willPercent',270,32]]) {
@@ -449,6 +533,11 @@ const process = method([strType,arrayType], 3, a => {
   field('heart'); n(32.5); set('y');
   field('sparks'); n(0); set('x');
   field('sparks'); n(16.5); set('y');
+  for (const k of stats.keys()) {
+    field('stat'+k+'Bar'); n(0); set('x'); field('stat'+k+'Bar'); n(1); set('scaleX');
+    field('stat'+k+'Name'); n(236); set('x'); field('stat'+k+'Name'); n(-7); set('y');
+    field('stat'+k+'Value'); n(294); set('x'); field('stat'+k+'Value'); n(-7); set('y');
+  }
   mark('layoutDone');
   local(0); call('redraw',0,true);
   branch(0x10,'done');

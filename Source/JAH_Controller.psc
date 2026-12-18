@@ -5,6 +5,16 @@ String settings = "JacksArousalHUD"
 HUDFramework hud
 GlobalVariable arousal
 GlobalVariable willpower
+GlobalVariable selfEsteem
+GlobalVariable spirit
+GlobalVariable trauma
+GlobalVariable intox
+Bool showEsteem = False
+Bool showSpirit = False
+Bool showTrauma = False
+Bool showIntox = False
+String[] lastStatText
+Int[] lastStatRow
 Float lastWill = -2.0
 Float lastValue = -1.0
 Bool ready = False
@@ -53,6 +63,12 @@ Function Initialize()
     ReadSettings()
     arousal = Game.GetFormFromFile(0x1E80D, "FPAttributes.esp") as GlobalVariable
     willpower = Game.GetFormFromFile(0xFAB, "FPAttributes.esp") as GlobalVariable
+    selfEsteem = Game.GetFormFromFile(0xFAC, "FPAttributes.esp") as GlobalVariable
+    spirit = Game.GetFormFromFile(0x7A67, "FPAttributes.esp") as GlobalVariable
+    trauma = Game.GetFormFromFile(0x1E80B, "FPAttributes.esp") as GlobalVariable
+    intox = Game.GetFormFromFile(0x1E80C, "FPAttributes.esp") as GlobalVariable
+    lastStatText = new String[4]
+    lastStatRow = new Int[4]
     hud = HUDFramework.GetInstance()
     WarnMissing()
     ready = False
@@ -84,6 +100,10 @@ Function ReadSettings()
     enabled = MCM.GetModSettingBool(settings, "bEnable:Main")
     showWill = MCM.GetModSettingBool(settings, "bWill:Main")
     barNames = MCM.GetModSettingInt(settings, "iNames:Main")
+    showEsteem = MCM.GetModSettingBool(settings, "bEsteem:Main")
+    showSpirit = MCM.GetModSettingBool(settings, "bSpirit:Main")
+    showTrauma = MCM.GetModSettingBool(settings, "bTrauma:Main")
+    showIntox = MCM.GetModSettingBool(settings, "bIntox:Main")
     percentage = MCM.GetModSettingBool(settings, "bPercentage:Main")
     labelVisible = MCM.GetModSettingBool(settings, "bLabel:Main")
     heart = MCM.GetModSettingBool(settings, "bHeart:Main")
@@ -165,6 +185,7 @@ Function SyncWidget()
     lastWill = -2.0
     SendValue()
     SendWill()
+    SendStats(True)
     paused = Utility.IsInMenuMode()
     hud.SendMessageString(widget, "jahmenu", ((!paused) as Int) as String)
 EndFunction
@@ -195,6 +216,7 @@ Event OnTimer(Int id)
                     Else
                         SendValue()
                         SendWill()
+                        SendStats(False)
                     EndIf
                 EndIf
             EndIf
@@ -233,6 +255,74 @@ Function SendWill()
         hud.SendMessageString(widget,"jahwill",value as String)
         lastWill = value
     EndIf
+EndFunction
+
+; Esteem and Spirit go from 0 to 100. TRAUMA and INTOX are levels from 0 to 5.
+Float Function StatValue(Int index)
+    GlobalVariable source
+    Bool shown
+    If index == 0
+        source = selfEsteem
+        shown = showEsteem
+    ElseIf index == 1
+        source = spirit
+        shown = showSpirit
+    ElseIf index == 2
+        source = trauma
+        shown = showTrauma
+    Else
+        source = intox
+        shown = showIntox
+    EndIf
+    If !shown || !source
+        Return -1.0
+    EndIf
+    Float value = source.GetValue()
+    Float cap = 100.0
+    If index >= 2
+        cap = 5.0
+    EndIf
+    If value < 0.0
+        value = 0.0
+    ElseIf value > cap
+        value = cap
+    EndIf
+    Return value
+EndFunction
+
+; Sends only the stats whose text or row changed, unless forced.
+Function SendStats(Bool force)
+    If lastStatText == None || lastStatRow == None
+        lastStatText = new String[4]
+        lastStatRow = new Int[4]
+    EndIf
+    Int row = 0
+    Int index = 0
+    While index < 4
+        Float value = StatValue(index)
+        Float fill = -1.0
+        String text = "-"
+        Int position = -1
+        If value >= 0.0
+            If index >= 2
+                fill = value * 20.0
+                text = ((value as Int) as String) + "/5"
+            Else
+                fill = value
+                text = (((value + 0.5) as Int) as String) + "%"
+            EndIf
+            position = row
+            row += 1
+        EndIf
+        If force || text != lastStatText[index] || position != lastStatRow[index]
+            ; HUDFramework splits on "|" only, so the text goes without spaces around it.
+            ; Each stat is its own message, so queued ones must not replace each other.
+            hud.SendMessageString(widget, "jahstat", (index as String) + " | " + fill + " |" + text + "| " + position, False)
+            lastStatText[index] = text
+            lastStatRow[index] = position
+        EndIf
+        index += 1
+    EndWhile
 EndFunction
 
 Function SendValue()
@@ -283,6 +373,9 @@ Function ShowDebug()
     If willpower
         info += " | Will: " + willpower.GetValue()
     EndIf
+    If selfEsteem && spirit && trauma && intox
+        info += " | Esteem: " + selfEsteem.GetValue() + " | Spirit: " + spirit.GetValue() + " | Trauma: " + trauma.GetValue() + " | Intox: " + intox.GetValue()
+    EndIf
     If hud
         info += " | Registered: " + (hud.IsWidgetRegistered(widget) as String) + " | Load requested: " + (hud.IsWidgetLoaded(widget) as String)
     EndIf
@@ -297,6 +390,10 @@ Function ResetSettings()
     MCM.SetModSettingBool(settings, "bEnable:Main", True)
     MCM.SetModSettingBool(settings, "bWill:Main", True)
     MCM.SetModSettingInt(settings, "iNames:Main", 0)
+    MCM.SetModSettingBool(settings, "bEsteem:Main", False)
+    MCM.SetModSettingBool(settings, "bSpirit:Main", False)
+    MCM.SetModSettingBool(settings, "bTrauma:Main", False)
+    MCM.SetModSettingBool(settings, "bIntox:Main", False)
     MCM.SetModSettingBool(settings, "bPercentage:Main", True)
     MCM.SetModSettingBool(settings, "bLabel:Main", True)
     MCM.SetModSettingBool(settings, "bHeart:Main", True)

@@ -20,7 +20,7 @@ hedr.writeFloatLE(0.95);
 hedr.writeUInt32LE(2,4);
 hedr.writeUInt32LE(questLocalId+1,8);
 // 0x200 marks the plugin as light (ESPFE), so it does not use a regular plugin slot.
-const header = record('TES4',0,together(sub('HEDR',hedr),sub('CNAM',name('Jack')),sub('SNAM',name("Jack's Arousal HUD 1.0.0")),sub('MAST',name('Fallout4.esm')),sub('DATA',Buffer.alloc(8))),0x200);
+const header = record('TES4',0,together(sub('HEDR',hedr),sub('CNAM',name('Jack')),sub('SNAM',name("Jack's Arousal HUD 1.1.0")),sub('MAST',name('Fallout4.esm')),sub('DATA',Buffer.alloc(8))),0x200);
 fs.mkdirSync(output,{recursive:true});
 fs.writeFileSync(path.join(output,plugin),together(header,Buffer.from('GRUP'),u32(24+quest.length),
   Buffer.from('QUST'),Buffer.alloc(12),quest));
@@ -49,6 +49,10 @@ const config = {
       control('stepper','Bar Orientation','iOrientation',0,{options:['Horizontal','Vertical']}),
       slider('Horizontal Position X','iX',48,0,1280),slider('Horizontal Position Y','iY',580,0,720),
       slider('Vertical Position X','iVerticalX',48,0,1280),slider('Vertical Position Y','iVerticalY',380,0,720)]},
+    {pageDisplayName:'Extra Stats',content:[
+      {text:'Thin bars for other Sex Attributes stats. Trauma and Intoxication are levels from 0 to 5.',type:'text'},
+      toggle('Show Self-Esteem','bEsteem',0),toggle('Show Spirit','bSpirit',0),
+      toggle('Show Trauma','bTrauma',0),toggle('Show Intoxication','bIntox',0)]},
     {pageDisplayName:'Animation',content:[toggle('Smooth Transitions','bSmooth'),toggle('Heartbeat','bPulse'),toggle('Heart Particles','bParticles'),toggle('Liquid and Pressure Effects','bLiquid'),
       slider('Heart Particle Threshold (%)','iThreshold',20,0,100),toggle('Auto Hide','bAutoHide',0),
       slider('Auto Hide Delay (seconds)','iHideDelay',5,1,60)]},
