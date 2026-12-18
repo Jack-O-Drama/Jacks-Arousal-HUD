@@ -149,7 +149,7 @@ const ctor = method([], 1, a => {
   field('will'); op(0x27); set('visible');
   assign('willShown',()=>n(0));
   assign('willTarget',()=>n(0));
-  for (const [name,value,x] of [['willLabel','WILL',236],['willPercent','0%',270]]) {
+  for (const [name,value,x] of [['willLabel','WILL',236],['willPercent','0%',280]]) {
     field(name); n(x); set('x');
     field(name); n(32); set('y');
     field(name); n(48); set('width');
@@ -627,7 +627,7 @@ const process = method([strType,arrayType], 5, a => {
   field('stat1Value'); n(116); set('x'); field('stat1Value'); n(42); set('y');
   branch(0x10,'layoutDone');
   mark('horizontal');
-  for (const [name,x,y] of [['willBar',0,39],['willLabel',236,32],['willPercent',270,32]]) {
+  for (const [name,x,y] of [['willBar',0,39],['willLabel',236,32],['willPercent',280,32]]) {
     field(name); n(x); set('x'); field(name); n(y); set('y');
   }
   field('willBar'); n(0); set('rotation');
