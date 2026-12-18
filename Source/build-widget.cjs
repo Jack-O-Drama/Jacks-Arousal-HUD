@@ -126,9 +126,17 @@ const heartbeatCycle = Array.from({length:96}, (_, i) => {
 const stats = [['ESTEEM',0x5fd3c4,0xc4f4ee],['SPIRIT',0xb48cff,0xe2d6ff],['TRAUMA',0xff5f7e],['INTOX',0xf2b632]];
 const barStats = [0,1], badgeStats = [2,3];
 const pips = [0,1,2,3,4];
-const badgeParts = k => ['','Frame',...(k === 3 ? ['Liquid','Mask'] : []),'Icon',...pips.map(i=>'Pip'+i)];
-const statSlots = [...barStats.flatMap(k=>['','Bar','Track','Fill','Ticks','Name','Value'].map(p=>'stat'+k+p)),
-  ...badgeStats.flatMap(k=>badgeParts(k).map(p=>'stat'+k+p))];
+const hearts = [1,2,3,4,5];
+// Trauma: one heart per level, each more broken. Intox: a flask whose liquid is
+// a masked tank with a moving surface, and a spill that runs over at the top level.
+const badgeParts = k => ['','Frame',
+  ...(k === 2 ? [...hearts.map(l=>'Heart'+l),'Shards'] : ['Tank','Mask','Icon','Spill','Drip']),
+  ...pips.map(i=>'Pip'+i)];
+const tankParts = ['Liquid','Wave','Bubble0','Bubble1'];
+const barParts = ['','Bar','Track','Fill','SheenMask','Sheen','Ticks','Cap','Name','Value'];
+const statSlots = [...barStats.flatMap(k=>[...barParts,'Shown','From','To','Since'].map(p=>'stat'+k+p)),
+  ...badgeStats.flatMap(k=>badgeParts(k).map(p=>'stat'+k+p)),
+  ...tankParts.map(p=>'stat3'+p),'stat3Level','stat3LevelTarget','statMoving','statAwake'];
 const slots = [...statSlots,'statRows','statFills','statValues','will','willBar','willHalo','willTrack','willFill','willTicks','willCap','willShown','willTarget','willPrevious','willSince','willMoving','willLabel','willPercent','view','sparks','particles',...sparkNames,'bar','capsule','interior','capsuleMask','rim','halo','track','fill','ticks','heart','heartFace','heartTrace','heartTraceMask','label','percent','color','target','shown','previous',
   'since','lastChange','smooth','pulse','threshold','autoHide','hideDelay','menuVisible','active','initialized','pulsePhase','pulseAt','heartbeatCycle','rendered',...liquidEffect.slots];
 const instanceScope = 10;
@@ -167,14 +175,17 @@ const ctor = method([], 1, a => {
   for (const k of barStats) {
     const id = part => 'stat'+k+part;
     for (const [part,parent,type,pkg] of [['','view','Sprite','display'],['Bar','','Sprite','display'],
-      ['Track','Bar','Shape','display'],['Fill','Bar','Shape','display'],['Ticks','Bar','Shape','display'],
+      ['Track','Bar','Shape','display'],['Fill','Bar','Shape','display'],['SheenMask','Bar','Shape','display'],
+      ['Sheen','Bar','Shape','display'],['Ticks','Bar','Shape','display'],['Cap','Bar','Shape','display'],
       ['Name','','TextField','text'],['Value','','TextField','text']]) {
       assign(id(part), () => construct(type,'flash.'+pkg));
       field(parent === 'view' ? 'view' : id(parent)); field(id(part)); call('addChild',1,true);
     }
     field(id('')); op(0x27); set('visible');
-    field(id('Fill')); n(37); set('x');
-    field(id('Fill')); n(0); set('scaleX');
+    for (const part of ['Fill','SheenMask']) { field(id(part)); n(37); set('x'); field(id(part)); n(0); set('scaleX'); }
+    field(id('Sheen')); field(id('SheenMask')); set('mask');
+    field(id('Cap')); op(0x27); set('visible');
+    for (const part of ['Shown','From','To','Since']) assign(id(part), () => n(0));
     for (const [part,text] of [['Name',stats[k][0]],['Value','0%']]) {
       field(id(part)); n(60); set('width');
       field(id(part)); n(20); set('height');
@@ -193,14 +204,20 @@ const ctor = method([], 1, a => {
     field('view'); field(id('')); call('addChild',1,true);
     field(id('')); op(0x27); set('visible');
     for (const part of badgeParts(k).slice(1)) {
-      assign(id(part), () => construct('Shape','flash.display'));
+      assign(id(part), () => construct(part === 'Tank' ? 'Sprite' : 'Shape','flash.display'));
       field(id('')); field(id(part)); call('addChild',1,true);
     }
     for (const i of pips) { field(id('Pip'+i)); n(5 * i - 10); set('x'); field(id('Pip'+i)); n(17); set('y'); }
+    if (k === 2) for (const part of [...hearts.map(l=>'Heart'+l),'Shards']) { field(id(part)); op(0x27); set('visible'); }
     if (k === 3) {
-      field(id('Liquid')); field(id('Mask')); set('mask');
-      field(id('Liquid')); n(6.5); set('y');
-      field(id('Liquid')); n(0); set('scaleY');
+      for (const part of tankParts) {
+        assign(id(part), () => construct('Shape','flash.display'));
+        field(id('Tank')); field(id(part)); call('addChild',1,true);
+      }
+      field(id('Tank')); field(id('Mask')); set('mask');
+      for (const part of ['Spill','Drip']) { field(id(part)); op(0x27); set('visible'); }
+      assign(id('Level'), () => n(0));
+      assign(id('LevelTarget'), () => n(0));
     }
   }
   assign('statRows', () => { stats.forEach((_,k)=>field('stat'+k)); op(0x56,stats.length); });
@@ -386,55 +403,140 @@ const redraw = method([], 2, a => {
     local(1); n(0xe0e9ff); n(0.30); call('beginFill',2,true);
     for (let i=1;i<5;i++) { local(1); [37+192*i/5,-2.6,0.65,5.2].forEach(n); call('drawRect',4,true); }
     local(1); call('endFill',0,true);
+    field(id('SheenMask')); get('graphics'); save(1);
+    local(1); call('clear',0,true);
+    local(1); n(0xffffff); n(1); call('beginFill',2,true);
+    local(1); [0,-3,192,6].forEach(n); call('drawRect',4,true);
+    local(1); call('endFill',0,true);
+    // A soft glint that sweeps along the filled part.
+    field(id('Sheen')); get('graphics'); save(1);
+    local(1); call('clear',0,true);
+    local(1); n(0xffffff); n(0.55); call('beginFill',2,true);
+    for (const [i,[x,y]] of [[-7,-3],[1,-3],[7,3],[-1,3],[-7,-3]].entries()) { local(1); n(x); n(y); call(i ? 'lineTo' : 'moveTo',2,true); }
+    local(1); call('endFill',0,true);
+    // A bright tip at the end of the fill, like the Will bar.
+    field(id('Cap')); get('graphics'); save(1);
+    local(1); call('clear',0,true);
+    local(1); n(text); n(0.95); call('beginFill',2,true);
+    for (const [i,[x,y]] of [[-3.6,0],[0,-3.6],[3.6,0],[0,3.6],[-3.6,0]].entries()) { local(1); n(x); n(y); call(i ? 'lineTo' : 'moveTo',2,true); }
+    local(1); call('endFill',0,true);
     for (const part of ['Name','Value']) { field(id(part)); n(text); set('textColor'); }
   }
-  const draw = (points, close = true) => points.forEach(([x,y],i) => { a.local(1); a.n(x); a.n(y); a.call(i ? 'lineTo' : 'moveTo',2,true); });
-  const heartPath = [[-17,2,-13,-8],[-9,-17,0,-9],[9,-17,13,-8],[17,2,0,12]];
+  const draw = points => points.forEach(([x,y],i) => { a.local(1); a.n(x); a.n(y); a.call(i ? 'lineTo' : 'moveTo',2,true); });
   const flask = [[-2.3,-7],[2.3,-7],[2.3,-2.6],[6.8,6.4],[-6.8,6.4],[-2.3,-2.6],[-2.3,-7]];
+  // Heart outline in badge coordinates, split along a crack from the notch to the tip.
+  const T = ([x,y]) => [x*0.44, y*0.44+0.8];
+  const tip = T([0,12]), notch = T([0,-9]);
+  const crack = [notch,[-1.5,-0.5],[1.2,1.6],[-0.6,3.9],tip];
+  const leftSegments = [[[-17,2],[-13,-8]],[[-9,-17],[0,-9]]].map(seg=>seg.map(T));
+  const rightSegments = [[[9,-17],[13,-8]],[[17,2],[0,12]]].map(seg=>seg.map(T));
+  const move = (angle,dx,dy) => ([x,y]) => {
+    const r = angle*Math.PI/180, px = tip[0], py = tip[1], ox = x-px, oy = y-py;
+    return [px + ox*Math.cos(r) - oy*Math.sin(r) + dx, py + ox*Math.sin(r) + oy*Math.cos(r) + dy];
+  };
+  const pathTo = (cmd,pts) => { local(1); pts.flat().forEach(n); call(cmd,pts.length*2,true); };
+  const half = (side,f) => {
+    if (side === 'left') {
+      pathTo('moveTo',[f(tip)]);
+      for (const [c,p] of leftSegments) pathTo('curveTo',[f(c),f(p)]);
+      for (const p of crack.slice(1).reverse().slice(1)) pathTo('lineTo',[f(p)]);
+      pathTo('lineTo',[f(tip)]);
+    } else {
+      pathTo('moveTo',[f(notch)]);
+      for (const [c,p] of rightSegments) pathTo('curveTo',[f(c),f(p)]);
+      for (const p of crack.slice(1,-1).reverse()) pathTo('lineTo',[f(p)]);
+      pathTo('lineTo',[f(notch)]);
+    }
+  };
+  const stroke = (pts,width=1.3,color=0x15101d,alpha=1) => {
+    local(1); n(width); n(color); n(alpha); call('lineStyle',3,true);
+    pathTo('moveTo',[pts[0]]); for (const p of pts.slice(1)) pathTo('lineTo',[p]);
+    local(1); n(0); n(0); n(0); call('lineStyle',3,true);
+  };
+  // angle, spread and drop of each half per level (level 1 and 2 are still whole).
+  const breaks = {3:[9,0.5,0],4:[15,0.9,0.2],5:[21,1.3,0.5]};
   for (const k of badgeStats) {
     const color = stats[k][1];
     const id = part => 'stat'+k+part;
     const shape = part => { field(id(part)); get('graphics'); save(1); local(1); call('clear',0,true); };
+    const fill = (c,alpha=1) => { local(1); n(c); n(alpha); call('beginFill',2,true); };
+    const end = () => { local(1); call('endFill',0,true); };
     shape('Frame');
     local(1); n(1.4); n(color); n(0.95); call('lineStyle',3,true);
-    local(1); n(0x15101d); n(0.82); call('beginFill',2,true);
+    fill(0x15101d,0.82);
     local(1); [-11,-11,22,22,7,7].forEach(n); call('drawRoundRect',6,true);
-    local(1); call('endFill',0,true);
-    shape('Icon');
+    end();
     if (k === 2) {
-      // Trauma: a broken heart.
-      local(1); n(color); n(1); call('beginFill',2,true);
-      local(1); n(0); n(12 * 0.44 + 0.8); call('moveTo',2,true);
-      for (const segment of heartPath) { local(1); segment.forEach((v,i)=>n(v * 0.44 + (i % 2 ? 0.8 : 0))); call('curveTo',4,true); }
-      local(1); call('endFill',0,true);
-      local(1); n(0xffffff); n(0.4); call('beginFill',2,true);
-      local(1); n(-3.6); n(-2.9); n(1.3); call('drawCircle',3,true);
-      local(1); call('endFill',0,true);
-      local(1); n(1.7); n(0x15101d); n(1); call('lineStyle',3,true);
-      draw([[0,-3.2],[-1.5,-0.4],[1.3,1.9],[-0.5,6.1]]);
+      for (const level of hearts) {
+        shape('Heart'+level);
+        const c = level === 5 ? 0xd9475f : color;
+        if (level <= 2) {
+          const f = p => p;
+          // Still whole: one outline, so no seam shows along the crack.
+          fill(c); pathTo('moveTo',[tip]);
+          for (const [c2,p2] of [...leftSegments,...rightSegments]) pathTo('curveTo',[c2,p2]);
+          end();
+          fill(0xffffff,0.4); local(1); n(-3.6); n(-2.1); n(1.2); call('drawCircle',3,true); end();
+          // Level 1 is a single crack from the notch. Level 2 runs to the tip with a branch.
+          stroke(level === 1 ? [notch,[-0.9,-1.4],[0.4,-0.2]] : crack, level === 1 ? 0.9 : 1.1);
+        } else {
+          const [angle,spread,drop] = breaks[level];
+          const L = move(-angle,-spread,drop), R = move(angle,spread,drop);
+          fill(c); half('left',L); end();
+          fill(c); half('right',R); end();
+          fill(0xffffff,0.35); local(1); n(L([-3.6,-2.1])[0]); n(L([-3.6,-2.1])[1]); n(1.1); call('drawCircle',3,true); end();
+          // Level 4 loses a chip from the top of the right half.
+          if (level === 4) { fill(c); draw([[0.4,-4.9],[1.9,-5.6],[1.5,-3.9],[0.4,-4.9]]); end(); }
+        }
+      }
+      // Loose shards for the top level. They drift a little in the tick.
+      shape('Shards');
+      fill(0xd9475f);
+      for (const tri of [[[-0.9,-8.6],[1.1,-9.4],[0.5,-7.2]],[[6.6,1.4],[8.3,2.4],[6.7,3.4]],[[-7.4,3.6],[-5.9,4.4],[-7.2,5.4]]]) {
+        draw([...tri,tri[0]]);
+      }
+      end();
     } else {
-      // Intox: a flask that fills with each level.
+      // Intox: flask outline, the masked tank, and the spill for the top level.
+      const light = 0xffd774;
+      shape('Icon');
       local(1); n(1.3); n(color); n(1); call('lineStyle',3,true);
       draw(flask);
       local(1); n(-3.4); n(-7); call('moveTo',2,true); local(1); n(3.4); n(-7); call('lineTo',2,true);
       shape('Mask');
-      local(1); n(0xffffff); n(1); call('beginFill',2,true);
-      draw(flask);
-      local(1); call('endFill',0,true);
+      fill(0xffffff); draw(flask); end();
       shape('Liquid');
-      local(1); n(color); n(0.85); call('beginFill',2,true);
-      local(1); [-7,-13.4,14,13.4].forEach(n); call('drawRect',4,true);
-      local(1); call('endFill',0,true);
-      local(1); n(0xffffff); n(0.55); call('beginFill',2,true);
-      for (const [x,y,r] of [[-1.6,-3,0.9],[1.8,-5.2,0.7]]) { local(1); n(x); n(y); n(r); call('drawCircle',3,true); }
-      local(1); call('endFill',0,true);
+      fill(color,0.88); local(1); [-12,0,24,16].forEach(n); call('drawRect',4,true); end();
+      shape('Wave');
+      fill(light,0.95);
+      local(1); n(-18); n(0); call('moveTo',2,true);
+      for (let x = -18; x < 12; x += 6) {
+        local(1); n(x+1.5); n(-1.3); n(x+3); n(0); call('curveTo',4,true);
+        local(1); n(x+4.5); n(1.3); n(x+6); n(0); call('curveTo',4,true);
+      }
+      for (const [x,y] of [[12,1.4],[-18,1.4],[-18,0]]) { local(1); n(x); n(y); call('lineTo',2,true); }
+      end();
+      for (const [i,r] of [[0,0.85],[1,0.65]]) {
+        shape('Bubble'+i);
+        fill(0xffffff,0.85); local(1); n(0); n(0); n(r); call('drawCircle',3,true); end();
+      }
+      shape('Spill');
+      fill(light,0.95);
+      local(1); [-3.2,-9.8,6.4,3.6].forEach(n); call('drawEllipse',4,true);
+      draw([[1.8,-7.6],[3.5,-7.3],[3.5,-2.9],[7.9,5.6],[7.6,7.4],[6.9,6.6],[2.7,-2.2],[1.8,-7.6]]);
+      draw([[-1.8,-7.6],[-3.5,-7.3],[-3.5,-3.6],[-4.4,-1.9],[-3.2,-2.6],[-1.8,-7.6]]);
+      end();
+      fill(0xffffff,0.45); local(1); [-1.8,-9.2,2,1.1].forEach(n); call('drawEllipse',4,true); end();
+      shape('Drip');
+      fill(light,0.95);
+      local(1); n(7.5); n(8.3); n(1.1); call('drawCircle',3,true);
+      draw([[6.6,8],[7.5,6.4],[8.4,8],[6.6,8]]);
+      end();
     }
     for (const i of pips) {
       shape('Pip'+i);
       local(1); n(0.8); n(0x15101d); n(1); call('lineStyle',3,true);
-      local(1); n(color); n(1); call('beginFill',2,true);
-      local(1); n(0); n(0); n(2); call('drawCircle',3,true);
-      local(1); call('endFill',0,true);
+      fill(color); local(1); n(0); n(0); n(2); call('drawCircle',3,true); end();
     }
   }
   field('willTicks'); get('graphics'); save(1);
@@ -543,7 +645,17 @@ const process = method([strType,arrayType], 5, a => {
   argument(0); n(2); branch(0x18,'badge');
   argument(1); n(0); branch(0x15,'hideStat');
   local(3); op(0x26); set('visible');
-  field('statFills'); argument(0); index(); lex('Math'); argument(1); n(100); call('min',2); n(100); op(0xa3); set('scaleX');
+  // Bars glide to the new value in the tick, like the Will bar.
+  argument(0); n(1); branch(0x13,'tweenOne');
+  for (const k of barStats) {
+    if (k === 1) mark('tweenOne');
+    assign('stat'+k+'From', () => field('stat'+k+'Shown'));
+    assign('stat'+k+'To', () => { lex('Math'); argument(1); n(100); call('min',2); });
+    assign('stat'+k+'Since', () => now(a));
+    branch(0x10,'tweenSet');
+  }
+  mark('tweenSet');
+  assign('statMoving', () => op(0x26));
   field('statValues'); argument(0); index(); local(2); get('2'); set('text');
   // Vertical: rows in the panel right of the Arousal column.
   local(3); field('vertical'); branch(0x12,'statRowHorizontal');
@@ -572,7 +684,23 @@ const process = method([strType,arrayType], 5, a => {
   for (const k of badgeStats) {
     if (k === 3) {
       mark('badgeThree');
-      field('stat3Liquid'); lex('Math'); argument(1); n(100); call('min',2); n(100); op(0xa3); set('scaleY');
+      assign('stat3LevelTarget', () => { lex('Math'); argument(1); n(100); call('min',2); n(100); op(0xa3); });
+      for (const part of ['Spill','Drip']) {
+        field('stat3'+part); argument(1); n(90); branch(0x18,'spillOn'+part); op(0x27); branch(0x10,'spillSet'+part);
+        mark('spillOn'+part); op(0x26);
+        mark('spillSet'+part); set('visible');
+      }
+    } else {
+      // One heart per level: only the one in range shows.
+      for (const level of hearts) {
+        field('stat2Heart'+level);
+        argument(1); n(20*level-10); branch(0x15,'heartOff'+level);
+        argument(1); n(level === 5 ? 1000 : 20*level+10); branch(0x18,'heartOff'+level);
+        op(0x26); branch(0x10,'heartSet'+level);
+        mark('heartOff'+level); op(0x27);
+        mark('heartSet'+level); set('visible');
+      }
+      field('stat2Shards'); field('stat2Heart5'); get('visible'); set('visible');
     }
     for (const i of pips) {
       field('stat'+k+'Pip'+i); argument(1); n(20 * i + 10); branch(0x18,'pipOn'+k+i);
@@ -707,6 +835,51 @@ const tick = method([q('Event','flash.events')], 9, a => {
   local(8); n(1); branch(0x15,'willFrameDone');
   assign('willMoving', () => op(0x27));
   mark('willFrameDone');
+  // Extra stats: bar glide, glint, flask liquid and loose shards.
+  assign('statAwake', () => { [0,1,2,3].forEach((k,i)=>{ field('stat'+k); get('visible'); if (i) op(0xa9); }); });
+  field('statMoving'); branch(0x12,'statTweenDone');
+  assign('statMoving', () => op(0x27));
+  for (const k of barStats) {
+    const id = part => 'stat'+k+part;
+    lex('Math'); n(1); local(2); field(id('Since')); op(0xa1); n(340); op(0xa3); call('min',2); save(8);
+    assign(id('Shown'), () => {
+      field(id('From')); field(id('To')); field(id('From')); op(0xa1);
+      local(8); n(2); local(8); op(0xa1); op(0xa2); op(0xa2); op(0xa0);
+    });
+    for (const part of ['Fill','SheenMask']) { field(id(part)); field(id('Shown')); n(100); op(0xa3); set('scaleX'); }
+    field(id('Cap')); n(37); field(id('Shown')); n(1.92); op(0xa2); op(0xa0); set('x');
+    field(id('Cap')); field(id('Shown')); n(0.5); op(0xaf); set('visible');
+    local(8); n(1); branch(0x18,'tweenDone'+k);
+    assign('statMoving', () => op(0x26));
+    mark('tweenDone'+k);
+  }
+  mark('statTweenDone');
+  for (const k of barStats) {
+    field('stat'+k+'Sheen'); local(2); n(k*900); op(0xa0); n(2600); op(0xa4); n(2600); op(0xa3); n(290); op(0xa2); n(4); op(0xa0); set('x');
+  }
+  field('stat2'); get('visible'); branch(0x12,'shardsDone');
+  field('stat2Shards'); lex('Math'); local(2); n(520); op(0xa3); call('sin',1); n(0.7); op(0xa2); set('y');
+  mark('shardsDone');
+  field('stat3'); get('visible'); branch(0x12,'intoxDone');
+  assign('stat3Level', () => { field('stat3Level'); field('stat3LevelTarget'); field('stat3Level'); op(0xa1); n(0.12); op(0xa2); op(0xa0); });
+  // Surface from the flask bottom (6.4) to the neck top (-7).
+  n(6.4); field('stat3Level'); n(13.4); op(0xa2); op(0xa1); save(5);
+  field('stat3Liquid'); local(5); n(0.8); op(0xa0); set('y');
+  field('stat3Wave'); local(5); set('y');
+  field('stat3Wave'); local(2); n(700); op(0xa4); n(700); op(0xa3); n(6); op(0xa2); set('x');
+  for (const i of [0,1]) {
+    local(2); n(1500); op(0xa3); n(i*0.5); op(0xa0); n(1); op(0xa4); save(6);
+    field('stat3Bubble'+i); n(i ? 2 : -1.8); set('x');
+    field('stat3Bubble'+i); n(5.6); local(6); n(5.6); local(5); op(0xa1); n(1); op(0xa1); op(0xa2); op(0xa1); set('y');
+    field('stat3Bubble'+i); lex('Math'); local(6); n(Math.PI); op(0xa2); call('sin',1);
+    field('stat3Level'); n(0.15); op(0xaf); op(0xa2); n(0.85); op(0xa2); set('alpha');
+  }
+  field('stat3Spill'); get('visible'); branch(0x12,'intoxDone');
+  field('stat3Spill'); n(1); lex('Math'); local(2); n(260); op(0xa3); call('sin',1); n(0.03); op(0xa2); op(0xa0); set('scaleY');
+  local(2); n(1150); op(0xa4); n(1150); op(0xa3); save(6);
+  field('stat3Drip'); local(6); local(6); op(0xa2); n(3.4); op(0xa2); set('y');
+  field('stat3Drip'); n(1); local(6); op(0xa1); n(1.4); op(0xa2); set('alpha');
+  mark('intoxDone');
   n(0); save(4);
   field('menuVisible'); branch(0x12,'opacity');
   field('autoHide'); branch(0x12,'show');
@@ -823,6 +996,11 @@ const tick = method([q('Event','flash.events')], 9, a => {
   field('autoHide'); branch(0x11,'done');
   mark('sleep');
   field('willMoving'); branch(0x11,'done');
+  field('statMoving'); branch(0x11,'done');
+  // Visible extra stats keep animating while the HUD is on screen.
+  field('view'); get('alpha'); n(0); branch(0x16,'stopTick');
+  field('statAwake'); branch(0x11,'done');
+  mark('stopTick');
   assign('active',()=>op(0x27));
   local(0); s('enterFrame'); field('tick'); call('removeEventListener',2,true);
   mark('done'); op(0x47);

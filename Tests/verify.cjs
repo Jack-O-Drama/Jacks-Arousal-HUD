@@ -28,7 +28,7 @@ const movie = fs.readFileSync(path.join(build,'Interface','JacksArousalHUD','Wid
 const { readSwf } = require('./swf.cjs');
 const swf = readSwf(movie);
 assert.deepEqual(swf.tags.map(t=>t.code),[69,82,76,1,0]);
-assert.ok(movie.length < 20000,'The standalone movie carries no vignette frames');
+assert.ok(movie.length < 40000,'The standalone movie carries no vignette frames');
 assert.equal(swf.tags[2].bytes.readUInt16LE(2),0);
 assert.equal(swf.tags[2].bytes.toString('ascii',4),'JAHWidget\0');
 
@@ -51,7 +51,7 @@ function clip() {
       clear(){noop();this.fills=[];this.lines=[];},
       beginFill(...args){noop();(this.fills??=[]).push(args);},
       lineStyle(...args){noop();(this.lines??=[]).push(args);},
-      endFill:noop,drawRect:noop,drawRoundRect:noop,drawCircle:noop,moveTo:noop,curveTo:noop,lineTo:noop}};
+      endFill:noop,drawRect:noop,drawRoundRect:noop,drawCircle:noop,drawEllipse:noop,moveTo:noop,curveTo:noop,lineTo:noop}};
 }
 const globals = {Sprite:clip,MovieClip:clip,Shape:clip,TextField:clip,TextFormat:function(){},getTimer:()=>clock,Math};
 function execute(id, receiver, params) {
@@ -98,6 +98,8 @@ function execute(id, receiver, params) {
       case 0x75: stack.push(Number(pop()));break;
       case 0xab: b=pop();stack.push(pop()==b);break;
       case 0x96: stack.push(!pop());break;
+      case 0xa9: b=pop();stack.push(pop()|b);break;
+      case 0xaf: b=pop();stack.push(pop()>b);break;
       case 0x41: n=take(u());b=pop();a=pop();stack.push(a.apply(b,n));break;
       case 0x42: n=take(u());a=pop();stack.push(Reflect.construct(a,n));break;
       case 0x46:
@@ -357,7 +359,13 @@ screen.processMessage('jahwill',['40']);
 stat(0,62.4,'62%',0,0);
 stat(1,50,'50%',1,0);
 assert.equal(screen.stat0.visible,true);
-assert.equal(screen.stat0Fill.scaleX,0.624);
+assert.equal(screen.stat0Fill.scaleX,0,'Bars glide to the new value');
+for(let i=0;i<12;i++) frame(33);
+assert.ok(Math.abs(screen.stat0Fill.scaleX-0.624)<1e-9);
+assert.equal(screen.stat0SheenMask.scaleX,screen.stat0Fill.scaleX,'The glint stays inside the fill');
+assert.equal(screen.stat0Sheen.mask,screen.stat0SheenMask);
+assert.equal(screen.stat0Cap.visible,true);
+assert.ok(Math.abs(screen.stat0Cap.x-(37+62.4*1.92))<1e-9,'The tip sits at the end of the fill');
 assert.equal(screen.stat0Value.text,'62%');
 assert.deepEqual([screen.stat0.y,screen.stat1.y],[53,65]);
 assert.equal(screen.stat0Bar.x + 36 * screen.stat0Bar.scaleX,36,'Mini bars start where the main bars start');
@@ -374,8 +382,20 @@ assert.equal(screen.stat3.visible,false);
 stat(3,60,'3/5',2,0);
 assert.equal(screen.stat3.visible,true);
 assert.deepEqual([0,1,2,3,4].map(i=>screen['stat3Pip'+i].alpha),[1,1,1,0.22,0.22]);
-assert.equal(screen.stat3Liquid.scaleY,0.6,'The flask fills with the level');
-assert.equal(screen.stat3Liquid.mask,screen.stat3Mask);
+assert.equal(screen.stat3LevelTarget,0.6);
+assert.equal(screen.stat3Tank.mask,screen.stat3Mask,'The liquid stays inside the flask');
+for(let i=0;i<60;i++) frame(33);
+assert.ok(Math.abs(screen.stat3Level-0.6)<0.01,'The liquid rises to its level');
+assert.ok(Math.abs(screen.stat3Wave.y-(6.4-screen.stat3Level*13.4))<1e-9,'The surface follows the level');
+assert.equal(screen.stat3Spill.visible,false);
+stat(3,100,'5/5',2,0);
+assert.deepEqual([screen.stat3Spill.visible,screen.stat3Drip.visible],[true,true],'The flask overflows at the top level');
+// Trauma: one heart per level, more broken each time.
+for (let level=1;level<=5;level++) {
+  stat(2,level*20,level+'/5',2,0);
+  assert.deepEqual([1,2,3,4,5].map(l=>screen['stat2Heart'+l].visible),[1,2,3,4,5].map(l=>l===level));
+  assert.equal(screen.stat2Shards.visible,level===5);
+}
 stat(2,100,'5/5',2,0);
 stat(3,60,'3/5',2,1);
 assert.deepEqual([0,1,2,3,4].map(i=>screen['stat2Pip'+i].alpha),[1,1,1,1,1]);
@@ -389,6 +409,7 @@ stat(0,140,'100%',0,0);
 stat(1,50,'50%',1,0);
 stat(2,40,'2/5',2,0);
 stat(3,60,'3/5',2,1);
+for(let i=0;i<12;i++) frame(33);
 assert.equal(screen.stat0Fill.scaleX,1);
 assert.deepEqual([screen.stat0.y,screen.stat1.y],[0,32]);
 assert.deepEqual([screen.stat0Name.x,screen.stat0Name.y],[54,42],'Panel text lines up with AROUSAL');
@@ -416,6 +437,10 @@ stat(1,55,'55%',0,0);
 for(let i=0;i<8;i++) frame(33);
 assert.equal(screen.view.alpha,1);
 send(3,1,0,20,0,2,0,0);
+for(let i=0;i<60;i++) frame(33);
+assert.equal(screen.listeners.size,1,'Visible extra stats keep animating');
+const wave = screen.stat3Wave.x; frame(100);
+assert.notEqual(screen.stat3Wave.x,wave,'The flask surface moves');
 const pexFile = path.join(build,'Scripts','JAH_Controller.pex');
 if (fs.existsSync(pexFile)) {
   const pex = fs.readFileSync(pexFile);

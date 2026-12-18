@@ -47,7 +47,7 @@ const config = {
       slider('Custom Green','iGreen',119,0,255),slider('Custom Blue','iBlue',153,0,255),
       slider('HUD Opacity (%)','iOpacity',100,0,100),slider('HUD Scale (%)','iScale',100,50,200,5),
       control('stepper','Bar Orientation','iOrientation',0,{options:['Horizontal','Vertical']}),
-      slider('Horizontal Position X','iX',48,0,1280),slider('Horizontal Position Y','iY',580,0,720),
+      slider('Horizontal Position X','iX',48,0,1280),slider('Horizontal Position Y','iY',540,0,720),
       slider('Vertical Position X','iVerticalX',48,0,1280),slider('Vertical Position Y','iVerticalY',380,0,720)]},
     {pageDisplayName:'Extra Stats',content:[
       {text:'Self-Esteem and Spirit show as thin bars. Trauma and Intoxication show as small icons with one dot per level, only while the level is above 0.',type:'text'},

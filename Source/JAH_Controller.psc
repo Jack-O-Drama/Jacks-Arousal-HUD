@@ -29,7 +29,7 @@ Int settingsTimerId = 72
 Int pendingSync = 0
 Int orientation = 0
 Float positionX = 48.0
-Float positionY = 580.0
+Float positionY = 540.0
 Int color = 0xEE7799
 Float opacity = 1.0
 Float scaleFactor = 1.0
@@ -414,7 +414,7 @@ Function ResetSettings()
     MCM.SetModSettingBool(settings, "bLiquid:Main", True)
     MCM.SetModSettingBool(settings, "bAutoHide:Main", False)
     MCM.SetModSettingInt(settings, "iX:Main", 48)
-    MCM.SetModSettingInt(settings, "iY:Main", 580)
+    MCM.SetModSettingInt(settings, "iY:Main", 540)
     MCM.SetModSettingInt(settings, "iOrientation:Main", 0)
     MCM.SetModSettingInt(settings, "iVerticalX:Main", 48)
     MCM.SetModSettingInt(settings, "iVerticalY:Main", 380)
