@@ -203,7 +203,7 @@
       "pageDisplayName": "Extra Stats",
       "content": [
         {
-          "text": "Thin bars for other Sex Attributes stats. Trauma and Intoxication are levels from 0 to 5.",
+          "text": "Self-Esteem and Spirit show as thin bars. Trauma and Intoxication show as small icons with one dot per level, only while the level is above 0.",
           "type": "text"
         },
         {

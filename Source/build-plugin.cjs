@@ -50,7 +50,7 @@ const config = {
       slider('Horizontal Position X','iX',48,0,1280),slider('Horizontal Position Y','iY',580,0,720),
       slider('Vertical Position X','iVerticalX',48,0,1280),slider('Vertical Position Y','iVerticalY',380,0,720)]},
     {pageDisplayName:'Extra Stats',content:[
-      {text:'Thin bars for other Sex Attributes stats. Trauma and Intoxication are levels from 0 to 5.',type:'text'},
+      {text:'Self-Esteem and Spirit show as thin bars. Trauma and Intoxication show as small icons with one dot per level, only while the level is above 0.',type:'text'},
       toggle('Show Self-Esteem','bEsteem',0),toggle('Show Spirit','bSpirit',0),
       toggle('Show Trauma','bTrauma',0),toggle('Show Intoxication','bIntox',0)]},
     {pageDisplayName:'Animation',content:[toggle('Smooth Transitions','bSmooth'),toggle('Heartbeat','bPulse'),toggle('Heart Particles','bParticles'),toggle('Liquid and Pressure Effects','bLiquid'),

@@ -305,14 +305,15 @@ Function SendStats(Bool force)
         Int position = -1
         If value >= 0.0
             If index >= 2
+                ; Trauma and Intox are badges with one dot per level.
                 fill = value * 20.0
                 text = ((value as Int) as String) + "/5"
             Else
                 fill = value
                 text = (((value + 0.5) as Int) as String) + "%"
+                position = row
+                row += 1
             EndIf
-            position = row
-            row += 1
         EndIf
         If force || text != lastStatText[index] || position != lastStatRow[index]
             ; HUDFramework splits on "|" only, so the text goes without spaces around it.

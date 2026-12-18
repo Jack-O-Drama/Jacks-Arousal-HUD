@@ -45,6 +45,7 @@ function clip() {
     getChildByName(name){return this.children.find(child=>child.name===name);},
     addChildAt(child,index){this.children.splice(index,0,child);},
     addEventListener(name,fn){this.listeners.add(fn);},
+    setTextFormat(format){this.appliedFormat=format;},
     removeEventListener(name,fn){this.listeners.delete(fn);},
     graphics:{
       clear(){noop();this.fills=[];this.lines=[];},
@@ -345,38 +346,61 @@ for(let i=0;i<8;i++) frame(33);
 assert.equal(screen.view.alpha,1);
 for(let i=0;i<120;i++) frame(33);
 assert.equal(screen.view.alpha,0);
-// Optional stats: hidden until the controller sends them, then stacked in order.
+// Optional stats: hidden until the controller sends them.
 send(3,0,0,20,0,2,0,0);
 send(2,0xee7799,1,1,1,1,1,0);
 for (const k of [0,1,2,3]) assert.equal(screen['stat'+k].visible,false);
-assert.deepEqual([0,1,2,3].map(k=>screen['stat'+k+'Name'].text),['ESTEEM','SPIRIT','TRAUMA','INTOX']);
+assert.deepEqual([0,1].map(k=>screen['stat'+k+'Name'].text),['ESTEEM','SPIRIT']);
 screen.processMessage('jahwill',['40']);
+// Horizontal: half-width bars stacked under Will.
 screen.processMessage('jahstat',['0','62.4','62%','0']);
-screen.processMessage('jahstat',['3','60','3/5','1']);
+screen.processMessage('jahstat',['1','50','50%','1']);
 assert.equal(screen.stat0.visible,true);
 assert.equal(screen.stat0Fill.scaleX,0.624);
 assert.equal(screen.stat0Value.text,'62%');
-assert.equal(screen.stat0.y,53);
-assert.equal(screen.stat3.y,67);
-assert.equal(screen.stat3Fill.scaleX,0.6);
-assert.equal(screen.stat3Value.text,'3/5');
-assert.equal(screen.stat1.visible,false);
-// Without the Will bar, the first stat takes its row.
+assert.deepEqual([screen.stat0.y,screen.stat1.y],[53,65]);
+assert.deepEqual([screen.stat0Bar.x,screen.stat0Bar.scaleX,screen.stat0Bar.rotation],[18,0.5,0]);
+assert.equal(screen.stat0Bar.x + 36 * screen.stat0Bar.scaleX,36,'Mini bars start where the main bars start');
+// Without the Will bar, the first bar takes its row.
 screen.processMessage('jahwill',['-1']);
 screen.processMessage('jahstat',['0','62.4','62%','0']);
 assert.equal(screen.stat0.y,39);
 screen.processMessage('jahstat',['0','-1','-','-1']);
 assert.equal(screen.stat0.visible,false);
-// Values above the cap and the vertical layout.
+screen.processMessage('jahwill',['40']);
+// Badges: hidden at level 0, one lit dot per level.
+screen.processMessage('jahstat',['3','0','0/5','-1']);
+assert.equal(screen.stat3.visible,false);
+screen.processMessage('jahstat',['3','60','3/5','-1']);
+assert.equal(screen.stat3.visible,true);
+assert.deepEqual([0,1,2,3,4].map(i=>screen['stat3Pip'+i].alpha),[1,1,1,0.22,0.22]);
+screen.processMessage('jahstat',['2','100','5/5','-1']);
+assert.deepEqual([0,1,2,3,4].map(i=>screen['stat2Pip'+i].alpha),[1,1,1,1,1]);
+assert.deepEqual([0,1,2,3,4].map(i=>screen['stat3Pip'+i].alpha),[1,1,1,0.22,0.22],'Each badge keeps its own dots');
+screen.processMessage('jahstat',['2','20','1/5','-1']);
+assert.deepEqual([0,1,2,3,4].map(i=>screen['stat2Pip'+i].alpha),[1,0.22,0.22,0.22,0.22]);
+assert.deepEqual([screen.stat2.x,screen.stat2.y,screen.stat3.x,screen.stat3.y],[242,53,242,68]);
+screen.processMessage('jahstat',['2','-1','-','-1']);
+assert.equal(screen.stat2.visible,false);
+// Vertical: Esteem left of Will, Spirit right of Arousal, badges beside the heart.
 send(2,0xee7799,1,1,1,1,1,1);
-screen.processMessage('jahstat',['2','140','5/5','0']);
-assert.equal(screen.stat2Fill.scaleX,1);
-assert.equal(screen.stat2.y,266);
-assert.deepEqual([screen.stat2Bar.x,screen.stat2Bar.scaleX,screen.stat2Value.x],[45.4,0.35,130]);
+screen.processMessage('jahstat',['0','140','100%','0']);
+screen.processMessage('jahstat',['1','50','50%','1']);
+assert.equal(screen.stat0Fill.scaleX,1);
+assert.deepEqual([screen.stat0.y,screen.stat1.y],[0,0]);
+assert.deepEqual([screen.stat0Bar.x,screen.stat0Bar.rotation,screen.stat0Bar.scaleY],[9,-90,0.75]);
+assert.ok(screen.stat0Bar.x < screen.willBar.x && screen.stat1Bar.x > screen.bar.x + 32,'Columns sit outside the main meters');
+assert.deepEqual([screen.stat0Name.x,screen.stat0Name.y,screen.stat0Value.y],[1,-52,-36],'Esteem text sits above WILL');
+assert.ok(screen.stat0Value.y + 16 <= screen.willLabel.y);
+assert.deepEqual([screen.label.x,screen.percent.x,screen.stat1Name.x],[66,66,66],'Arousal text clears the Spirit column');
+screen.processMessage('jahstat',['1','-1','-','-1']);
+assert.deepEqual([screen.label.x,screen.percent.x],[54,54]);
+screen.processMessage('jahstat',['1','50','50%','1']);
+assert.deepEqual([screen.stat2.x,screen.stat2.y],[58,224]);
 send(2,0xee7799,1,0,1,1,0,0);
-assert.deepEqual([screen.stat2Bar.x,screen.stat2Bar.scaleX,screen.stat2Name.x,screen.stat2Value.x],[0,1,236,294]);
-assert.equal(screen.stat2Value.visible,0);
-assert.equal(screen.stat2Ticks.visible,0);
+assert.equal(screen.label.x,36,'The horizontal layout keeps its own label position');
+assert.equal(screen.stat0Value.visible,0);
+assert.equal(screen.stat0Ticks.visible,0);
 send(2,0xee7799,1,1,1,1,1,0);
 // A stat change wakes the HUD while Auto Hide is on.
 send(3,0,0,20,1,2,0,0);
