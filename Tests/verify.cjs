@@ -475,4 +475,20 @@ for(const control of [...config.content,...config.pages.flatMap(p=>p.content)]){
   }
   if(control.action) assert.ok(controller.includes('Function '+control.action.function+'()'));
 }
+// Optional patch: a light plugin that only overrides Sex Attributes potions.
+const patchFile = path.join(__dirname,'..','Build','Patch','JacksArousalHUD_HideSAIcons.esp');
+if (fs.existsSync(patchFile)) {
+  const patch = fs.readFileSync(patchFile);
+  assert.equal(patch.toString('latin1',0,4),'TES4');
+  assert.equal(patch.readUInt32LE(8) & 0x200,0x200,'The icon patch is ESL flagged');
+  const head = patch.subarray(24,24+patch.readUInt32LE(4)).toString('latin1');
+  assert.ok(head.includes('Fallout4.esm') && head.includes('FPAttributes.esp'));
+  const records = []; for (let i = 24+patch.readUInt32LE(4); i < patch.length;) {
+    const type = patch.toString('latin1',i,i+4);
+    if (type === 'GRUP') { i += 24; continue; }
+    records.push([type, patch.readUInt32LE(i+12)]); i += 24 + patch.readUInt32LE(i+4);
+  }
+  assert.equal(records.length,6);
+  for (const [type,id] of records) { assert.equal(type,'ALCH'); assert.equal(id >>> 24,1,'Only overrides FPAttributes.esp records'); }
+} else console.log('NOTE: Build/Patch not found. Skipped the icon patch check');
 console.log('OK: HUDFramework interface, emitted widget behavior, fractional values, pulse, particles, fade, extra stats, MCM defaults and quest binding');

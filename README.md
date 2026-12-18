@@ -33,6 +33,12 @@ The extra stats are off by default. Turn them on in MCM under Extra Stats. Traum
 
 If you use FallUI HUD, let its HUDMenu.swf win over the one from HUDFramework.
 
+### Optional: hide the Sex Attributes icons
+
+Sex Attributes also puts small status icons on the vanilla HUD, such as a glass for Intoxication. The optional `JacksArousalHUD_HideSAIcons.esp` removes the icons for Arousal, Willpower, Self-Esteem, Spirit, Trauma and Intoxication. The effects themselves do not change and still show in the Pip-Boy.
+
+Load it after FPAttributes.esp. It is made for Sex Attributes 2.8.0, so check for an update when Sex Attributes updates.
+
 ## Troubleshooting
 
 - **No bars:** close all menus and wait a few seconds. A message tells you if HUDFramework or Sex Attributes is missing.
@@ -58,7 +64,7 @@ node Source/build-plugin.cjs
 BUILD.bat
 ```
 
-The first two commands write the SWF, the ESP and the MCM files to `Build/MO2`. `BUILD.bat` compiles the script, runs the offline checks and creates the ZIP in `Build`. If the game is not in the default Steam folder, pass its path: `BUILD.bat "D:\Games\Fallout 4"`.
+The first two commands write the SWF, the ESP and the MCM files to `Build/MO2`. To rebuild the optional icon patch, run `node Source/build-sa-patch.cjs "path\to\FPAttributes.esp"`; it writes to `Build/Patch`. `BUILD.bat` compiles the script, runs the offline checks and creates the ZIP in `Build`. If the game is not in the default Steam folder, pass its path: `BUILD.bat "D:\Games\Fallout 4"`.
 
 The Creation Kit compiler writes your Windows user name, computer name and folder path into the `.pex`. Keep that in mind before sharing a build.
 
