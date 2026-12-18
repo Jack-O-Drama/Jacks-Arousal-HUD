@@ -496,8 +496,24 @@ const redraw = method([], 2, a => {
       place(side(right, ...rightCut, 1), 1.2, 1.0, 8),
     ];
   };
+  // Level 5: the four pieces of level 4 break once more and scatter outward.
+  const eighths = () => {
+    const left = [...outline.slice(0,21), ...crack.slice(1,-1)];
+    const right = [...outline.slice(20), ...crack.slice(1,-1).reverse()];
+    const parts = [
+      [side(left, ...leftCut, -1), [[-3.4,-6],[-2.2,1]]],
+      [side(left, ...leftCut, 1), [[-2.8,-0.5],[-1.4,6.5]]],
+      [side(right, ...rightCut, -1), [[3.6,-6],[2.4,1.5]]],
+      [side(right, ...rightCut, 1), [[6.5,2.6],[0.5,4.2]]],
+    ].flatMap(([poly,line]) => [side(poly, ...line, 1), side(poly, ...line, -1)]).filter(p => p.length >= 3);
+    return parts.map((poly,i) => {
+      const gx = poly.reduce((s,p)=>s+p[0],0)/poly.length, gy = poly.reduce((s,p)=>s+p[1],0)/poly.length;
+      return place(poly, gx*0.5, (gy-0.6)*0.5 + 0.4, (i % 2 ? 1 : -1) * (6 + (i % 3) * 3));
+    });
+  };
   const pieces = level => {
     if (level === 4) return quarters();
+    if (level === 5) return eighths();
     const {center:[cx,cy],cuts,push,turn} = shatter[level];
     return cuts.map((a1,i) => {
       const a2 = i+1 < cuts.length ? cuts[i+1] : cuts[0]+360;
@@ -542,7 +558,7 @@ const redraw = method([], 2, a => {
           fill(0xffffff,0.35); local(1); n(L([-3.6,-2.1])[0]); n(L([-3.6,-2.1])[1]); n(1.1); call('drawCircle',3,true); end();
         } else {
           for (const [i,poly] of pieces(level).entries()) {
-            fill(c, level === 5 && i % 3 === 1 ? 0.8 : 1);
+            fill(c);
             draw([...poly, poly[0]].map(([x,y]) => [Math.round(x*100)/100, Math.round(y*100)/100]));
             end();
           }
@@ -551,7 +567,7 @@ const redraw = method([], 2, a => {
       // Loose shards for the top level. They drift a little in the tick.
       shape('Shards');
       fill(0xd9475f);
-      for (const tri of [[[-0.9,-8.6],[1.1,-9.4],[0.5,-7.2]],[[6.6,1.4],[8.3,2.4],[6.7,3.4]],[[-7.4,3.6],[-5.9,4.4],[-7.2,5.4]]]) {
+      for (const tri of [[[-0.6,-6.9],[0.9,-7.7],[0.6,-5.9]],[[-1.2,7.6],[0.2,8.2],[-0.8,9]]]) {
         draw([...tri,tri[0]]);
       }
       end();
