@@ -121,13 +121,14 @@ const heartbeatCycle = Array.from({length:96}, (_, i) => {
   const eased = progress * progress * (3 - 2 * progress);
   return low + (high - low) * eased;
 });
-// Optional Sex Attributes stats. Esteem and Spirit are thin bars beside the
-// main meters. Trauma and Intox are small badges with one dot per level.
-const stats = [['ESTEEM',0x5fd3c4,0xc4f4ee],['SPIRIT',0xb48cff,0xe2d6ff],['TRAUMA',0xe0565b],['INTOX',0xe8a33c]];
+// Optional Sex Attributes stats. Esteem and Spirit are short bars. Trauma and
+// Intox are framed icons with one dot per level, shown only while active.
+const stats = [['ESTEEM',0x5fd3c4,0xc4f4ee],['SPIRIT',0xb48cff,0xe2d6ff],['TRAUMA',0xff5f7e],['INTOX',0xf2b632]];
 const barStats = [0,1], badgeStats = [2,3];
 const pips = [0,1,2,3,4];
+const badgeParts = k => ['','Frame',...(k === 3 ? ['Liquid','Mask'] : []),'Icon',...pips.map(i=>'Pip'+i)];
 const statSlots = [...barStats.flatMap(k=>['','Bar','Track','Fill','Ticks','Name','Value'].map(p=>'stat'+k+p)),
-  ...badgeStats.flatMap(k=>['','Icon',...pips.map(i=>'Pip'+i)].map(p=>'stat'+k+p))];
+  ...badgeStats.flatMap(k=>badgeParts(k).map(p=>'stat'+k+p))];
 const slots = [...statSlots,'statRows','statFills','statValues','will','willBar','willHalo','willTrack','willFill','willTicks','willCap','willShown','willTarget','willPrevious','willSince','willMoving','willLabel','willPercent','view','sparks','particles',...sparkNames,'bar','capsule','interior','capsuleMask','rim','halo','track','fill','ticks','heart','heartFace','heartTrace','heartTraceMask','label','percent','color','target','shown','previous',
   'since','lastChange','smooth','pulse','threshold','autoHide','hideDelay','menuVisible','active','initialized','pulsePhase','pulseAt','heartbeatCycle','rendered',...liquidEffect.slots];
 const instanceScope = 10;
@@ -191,11 +192,16 @@ const ctor = method([], 1, a => {
     assign(id(''), () => construct('Sprite','flash.display'));
     field('view'); field(id('')); call('addChild',1,true);
     field(id('')); op(0x27); set('visible');
-    for (const part of ['Icon',...pips.map(i=>'Pip'+i)]) {
+    for (const part of badgeParts(k).slice(1)) {
       assign(id(part), () => construct('Shape','flash.display'));
       field(id('')); field(id(part)); call('addChild',1,true);
     }
-    for (const i of pips) { field(id('Pip'+i)); n(11 + i * 6); set('x'); }
+    for (const i of pips) { field(id('Pip'+i)); n(5 * i - 10); set('x'); field(id('Pip'+i)); n(17); set('y'); }
+    if (k === 3) {
+      field(id('Liquid')); field(id('Mask')); set('mask');
+      field(id('Liquid')); n(6.5); set('y');
+      field(id('Liquid')); n(0); set('scaleY');
+    }
   }
   assign('statRows', () => { stats.forEach((_,k)=>field('stat'+k)); op(0x56,stats.length); });
   for (const [list,part] of [['statFills','Fill'],['statValues','Value']]) {
@@ -382,35 +388,52 @@ const redraw = method([], 2, a => {
     local(1); call('endFill',0,true);
     for (const part of ['Name','Value']) { field(id(part)); n(text); set('textColor'); }
   }
+  const draw = (points, close = true) => points.forEach(([x,y],i) => { a.local(1); a.n(x); a.n(y); a.call(i ? 'lineTo' : 'moveTo',2,true); });
+  const heartPath = [[-17,2,-13,-8],[-9,-17,0,-9],[9,-17,13,-8],[17,2,0,12]];
+  const flask = [[-2.3,-7],[2.3,-7],[2.3,-2.6],[6.8,6.4],[-6.8,6.4],[-2.3,-2.6],[-2.3,-7]];
   for (const k of badgeStats) {
     const color = stats[k][1];
     const id = part => 'stat'+k+part;
-    field(id('Icon')); get('graphics'); save(1);
-    local(1); call('clear',0,true);
-    local(1); n(1.1); n(0x281323); n(1); call('lineStyle',3,true);
-    local(1); n(color); n(1); call('beginFill',2,true);
+    const shape = part => { field(id(part)); get('graphics'); save(1); local(1); call('clear',0,true); };
+    shape('Frame');
+    local(1); n(1.4); n(color); n(0.95); call('lineStyle',3,true);
+    local(1); n(0x15101d); n(0.82); call('beginFill',2,true);
+    local(1); [-11,-11,22,22,7,7].forEach(n); call('drawRoundRect',6,true);
+    local(1); call('endFill',0,true);
+    shape('Icon');
     if (k === 2) {
-      // Trauma: a jagged crack.
-      for (const [i,[x,y]] of [[-2,-6.5],[3.5,-6.5],[0.6,-1.2],[3.8,-1.2],[-2.6,6.8],[-0.4,1.2],[-3.4,1.2],[-2,-6.5]].entries()) {
-        local(1); n(x); n(y); call(i ? 'lineTo' : 'moveTo',2,true);
-      }
+      // Trauma: a broken heart.
+      local(1); n(color); n(1); call('beginFill',2,true);
+      local(1); n(0); n(12 * 0.44 + 0.8); call('moveTo',2,true);
+      for (const segment of heartPath) { local(1); segment.forEach((v,i)=>n(v * 0.44 + (i % 2 ? 0.8 : 0))); call('curveTo',4,true); }
       local(1); call('endFill',0,true);
+      local(1); n(0xffffff); n(0.4); call('beginFill',2,true);
+      local(1); n(-3.6); n(-2.9); n(1.3); call('drawCircle',3,true);
+      local(1); call('endFill',0,true);
+      local(1); n(1.7); n(0x15101d); n(1); call('lineStyle',3,true);
+      draw([[0,-3.2],[-1.5,-0.4],[1.3,1.9],[-0.5,6.1]]);
     } else {
-      // Intox: a small bottle.
-      local(1); [-1.4,-7,2.8,3.4].forEach(n); call('drawRect',4,true);
-      local(1); [-3.4,-4,6.8,10.5,3,3].forEach(n); call('drawRoundRect',6,true);
+      // Intox: a flask that fills with each level.
+      local(1); n(1.3); n(color); n(1); call('lineStyle',3,true);
+      draw(flask);
+      local(1); n(-3.4); n(-7); call('moveTo',2,true); local(1); n(3.4); n(-7); call('lineTo',2,true);
+      shape('Mask');
+      local(1); n(0xffffff); n(1); call('beginFill',2,true);
+      draw(flask);
       local(1); call('endFill',0,true);
-      local(1); n(0); n(0); n(0); call('lineStyle',3,true);
-      local(1); n(0xffffff); n(0.45); call('beginFill',2,true);
-      local(1); [-2.1,-2.6,1.1,6,1,1].forEach(n); call('drawRoundRect',6,true);
+      shape('Liquid');
+      local(1); n(color); n(0.85); call('beginFill',2,true);
+      local(1); [-7,-13.4,14,13.4].forEach(n); call('drawRect',4,true);
+      local(1); call('endFill',0,true);
+      local(1); n(0xffffff); n(0.55); call('beginFill',2,true);
+      for (const [x,y,r] of [[-1.6,-3,0.9],[1.8,-5.2,0.7]]) { local(1); n(x); n(y); n(r); call('drawCircle',3,true); }
       local(1); call('endFill',0,true);
     }
     for (const i of pips) {
-      field(id('Pip'+i)); get('graphics'); save(1);
-      local(1); call('clear',0,true);
-      local(1); n(0.9); n(0x281323); n(1); call('lineStyle',3,true);
+      shape('Pip'+i);
+      local(1); n(0.8); n(0x15101d); n(1); call('lineStyle',3,true);
       local(1); n(color); n(1); call('beginFill',2,true);
-      local(1); n(0); n(0); n(2.3); call('drawCircle',3,true);
+      local(1); n(0); n(0); n(2); call('drawCircle',3,true);
       local(1); call('endFill',0,true);
     }
   }
@@ -512,7 +535,9 @@ const process = method([strType,arrayType], 5, a => {
   assign('willMoving', () => op(0x27));
   branch(0x10,'done');
 
-  // jahstat: index | fill 0-100, or -1 to hide | text | row among the shown bars.
+  // jahstat: index | fill 0-100, or -1 to hide | text | row | column.
+  // Bars use row as their place among the shown bars. Badges use row as the
+  // number of bars above them and column as their place among the shown badges.
   mark('stat');
   field('statRows'); argument(0); index(); save(3);
   argument(0); n(2); branch(0x18,'badge');
@@ -520,29 +545,35 @@ const process = method([strType,arrayType], 5, a => {
   local(3); op(0x26); set('visible');
   field('statFills'); argument(0); index(); lex('Math'); argument(1); n(100); call('min',2); n(100); op(0xa3); set('scaleX');
   field('statValues'); argument(0); index(); local(2); get('2'); set('text');
-  // Vertical: each bar has its own column, so the row stays at the origin.
+  // Vertical: rows in the panel right of the Arousal column.
   local(3); field('vertical'); branch(0x12,'statRowHorizontal');
-  n(0); branch(0x10,'statRowY');
+  argument(3); n(32); op(0xa2); branch(0x10,'statRowY');
   // Horizontal: stacked under the Will bar, or in its place when it is hidden.
   mark('statRowHorizontal');
   n(39); field('will'); get('visible'); branch(0x12,'statNoWill'); n(14); op(0xa0);
   mark('statNoWill');
   argument(3); n(12); op(0xa2); op(0xa0);
   mark('statRowY'); set('y');
-  // In the vertical layout the Arousal text moves right to clear the Spirit column.
-  argument(0); n(1); branch(0x14,'statPlaced');
-  field('vertical'); branch(0x12,'statPlaced');
-  for (const name of ['label','percent']) { field(name); n(66); set('x'); }
-  mark('statPlaced');
   assign('lastChange', () => now(a));
   branch(0x10,'done');
   // Badges show only from level 1. Each dot lights up at its level.
   mark('badge');
   argument(1); n(10); branch(0x15,'hideStat');
   local(3); op(0x26); set('visible');
+  local(3); field('vertical'); branch(0x12,'badgeXHorizontal');
+  n(67); branch(0x10,'badgeX');
+  mark('badgeXHorizontal'); n(246);
+  mark('badgeX'); argument(4); n(32); op(0xa2); op(0xa0); set('x');
+  local(3); field('vertical'); branch(0x12,'badgeYHorizontal');
+  n(54); argument(3); n(32); op(0xa2); op(0xa0); branch(0x10,'badgeY');
+  mark('badgeYHorizontal'); n(64);
+  mark('badgeY'); set('y');
   argument(0); n(2); branch(0x14,'badgeThree');
   for (const k of badgeStats) {
-    if (k === 3) mark('badgeThree');
+    if (k === 3) {
+      mark('badgeThree');
+      field('stat3Liquid'); lex('Math'); argument(1); n(100); call('min',2); n(100); op(0xa3); set('scaleY');
+    }
     for (const i of pips) {
       field('stat'+k+'Pip'+i); argument(1); n(20 * i + 10); branch(0x18,'pipOn'+k+i);
       n(0.22); branch(0x10,'pipSet'+k+i);
@@ -556,9 +587,6 @@ const process = method([strType,arrayType], 5, a => {
   branch(0x10,'done');
   mark('hideStat');
   local(3); op(0x27); set('visible');
-  argument(0); n(1); branch(0x14,'done');
-  field('vertical'); branch(0x12,'done');
-  for (const name of ['label','percent']) { field(name); n(54); set('x'); }
   branch(0x10,'done');
 
   mark('appearance');
@@ -588,19 +616,15 @@ const process = method([strType,arrayType], 5, a => {
   field('heart'); n(232); set('y');
   field('sparks'); n(16.5); set('x');
   field('sparks'); n(216); set('y');
-  // Esteem sits left of Will with its text above WILL. Spirit sits right of Arousal
-  // with its text under AROUSAL. Badges go right of the heart.
-  field('stat0Bar'); n(9); set('x'); field('stat0Bar'); n(251); set('y');
-  field('stat0Bar'); n(-90); set('rotation'); field('stat0Bar'); n(1); set('scaleX'); field('stat0Bar'); n(0.75); set('scaleY');
-  field('stat0Name'); n(1); set('x'); field('stat0Name'); n(-52); set('y');
-  field('stat0Value'); n(1); set('x'); field('stat0Value'); n(-36); set('y');
-  field('stat1Bar'); n(57); set('x'); field('stat1Bar'); n(251); set('y');
-  field('stat1Bar'); n(-90); set('rotation'); field('stat1Bar'); n(1); set('scaleX'); field('stat1Bar'); n(0.75); set('scaleY');
-  field('stat1Name'); n(66); set('x'); field('stat1Name'); n(34); set('y');
-  field('stat1Value'); n(66); set('x'); field('stat1Value'); n(48); set('y');
-  for (const k of barStats) { field('stat'+k); n(0); set('y'); }
-  field('stat2'); n(58); set('x'); field('stat2'); n(224); set('y');
-  field('stat3'); n(58); set('x'); field('stat3'); n(242); set('y');
+  // A panel right of the Arousal column: Esteem and Spirit rows, then the badges.
+  field('stat0Bar'); n(40.16); set('x'); field('stat0Bar'); n(62); set('y');
+  field('stat0Bar'); n(0); set('rotation'); field('stat0Bar'); n(0.44); set('scaleX'); field('stat0Bar'); n(0.75); set('scaleY');
+  field('stat0Name'); n(54); set('x'); field('stat0Name'); n(42); set('y');
+  field('stat0Value'); n(116); set('x'); field('stat0Value'); n(42); set('y');
+  field('stat1Bar'); n(40.16); set('x'); field('stat1Bar'); n(62); set('y');
+  field('stat1Bar'); n(0); set('rotation'); field('stat1Bar'); n(0.44); set('scaleX'); field('stat1Bar'); n(0.75); set('scaleY');
+  field('stat1Name'); n(54); set('x'); field('stat1Name'); n(42); set('y');
+  field('stat1Value'); n(116); set('x'); field('stat1Value'); n(42); set('y');
   branch(0x10,'layoutDone');
   mark('horizontal');
   for (const [name,x,y] of [['willBar',0,39],['willLabel',236,32],['willPercent',270,32]]) {
@@ -625,8 +649,6 @@ const process = method([strType,arrayType], 5, a => {
   field('stat1Bar'); n(0); set('rotation'); field('stat1Bar'); n(0.5); set('scaleX'); field('stat1Bar'); n(0.75); set('scaleY');
   field('stat1Name'); n(138); set('x'); field('stat1Name'); n(-7); set('y');
   field('stat1Value'); n(196); set('x'); field('stat1Value'); n(-7); set('y');
-  field('stat2'); n(242); set('x'); field('stat2'); n(53); set('y');
-  field('stat3'); n(242); set('x'); field('stat3'); n(68); set('y');
   mark('layoutDone');
   local(0); call('redraw',0,true);
   branch(0x10,'done');

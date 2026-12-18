@@ -290,24 +290,32 @@ Float Function StatValue(Int index)
     Return value
 EndFunction
 
-; Sends only the stats whose text or row changed, unless forced.
+; Sends only the stats whose text or place changed, unless forced.
+; Esteem and Spirit are bars stacked in order. Trauma and Intox are badges
+; placed after the bars, side by side, only while their level is above 0.
 Function SendStats(Bool force)
     If lastStatText == None || lastStatRow == None
         lastStatText = new String[4]
         lastStatRow = new Int[4]
     EndIf
     Int row = 0
+    Int column = 0
     Int index = 0
     While index < 4
         Float value = StatValue(index)
         Float fill = -1.0
         String text = "-"
         Int position = -1
+        Int slot = 0
         If value >= 0.0
             If index >= 2
-                ; Trauma and Intox are badges with one dot per level.
                 fill = value * 20.0
                 text = ((value as Int) as String) + "/5"
+                position = row
+                If value >= 1.0
+                    slot = column
+                    column += 1
+                EndIf
             Else
                 fill = value
                 text = (((value + 0.5) as Int) as String) + "%"
@@ -315,12 +323,13 @@ Function SendStats(Bool force)
                 row += 1
             EndIf
         EndIf
-        If force || text != lastStatText[index] || position != lastStatRow[index]
+        Int place = position * 10 + slot
+        If force || text != lastStatText[index] || place != lastStatRow[index]
             ; HUDFramework splits on "|" only, so the text goes without spaces around it.
             ; Each stat is its own message, so queued ones must not replace each other.
-            hud.SendMessageString(widget, "jahstat", (index as String) + " | " + fill + " |" + text + "| " + position, False)
+            hud.SendMessageString(widget, "jahstat", (index as String) + " | " + fill + " |" + text + "| " + position + " | " + slot, False)
             lastStatText[index] = text
-            lastStatRow[index] = position
+            lastStatRow[index] = place
         EndIf
         index += 1
     EndWhile
