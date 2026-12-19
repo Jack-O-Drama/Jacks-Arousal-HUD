@@ -23,7 +23,7 @@ Shows your character's Arousal and Will from Sex Attributes on the Fallout 4 HUD
 - Mod Configuration Menu (MCM)
 - Sex Attributes (FPAttributes.esp)
 
-Developed on Fallout 4 1.10.163. Users report it also works on 1.11.221.
+Developed on Fallout 4 1.10.163. Users report it also works on 1.11.221 and 1.11.240 (Next Gen).
 
 ## Install
 
