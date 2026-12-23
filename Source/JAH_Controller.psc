@@ -133,12 +133,10 @@ Function ReadSettings()
     ElseIf preset == 2
         color = 0xFFC45E
     ElseIf preset == 3
+        ; Match Game HUD: the game tints white with its own HUD color.
         color = 0xFFFFFF
     ElseIf preset == 4
         color = 65536 * MCM.GetModSettingInt(settings, "iRed:Main") + 256 * MCM.GetModSettingInt(settings, "iGreen:Main") + MCM.GetModSettingInt(settings, "iBlue:Main")
-    ElseIf preset == 5
-        ; The widget reads the game's HUD color itself.
-        color = -1
     Else
         color = 0xEE7799
     EndIf

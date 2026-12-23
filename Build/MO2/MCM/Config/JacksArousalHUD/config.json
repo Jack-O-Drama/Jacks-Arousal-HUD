@@ -82,7 +82,7 @@
               "Vanilla"
             ]
           },
-          "help": "Vanilla draws flat bars in one color, like the HP and AP bars. It has no heart, heartbeat, particles or liquid. Vanilla Green or Custom RGB match the game HUD best."
+          "help": "Vanilla draws flat bars in one color, like the HP and AP bars. It has no heart, heartbeat, particles or liquid. Use it with HUD Color set to Match Game HUD."
         },
         {
           "id": "iColor:Main",
@@ -94,12 +94,11 @@
               "Pink",
               "Vanilla Green",
               "Amber",
-              "White",
-              "Custom RGB",
-              "Match Game HUD"
+              "Match Game HUD",
+              "Custom RGB"
             ]
           },
-          "help": "Match Game HUD uses the HUD color from the game settings and updates when you close a menu."
+          "help": "The game tints everything on the HUD with its own HUD color. Match Game HUD is white, so it takes exactly that color. The other colors look as intended only when the game HUD is white."
         },
         {
           "id": "iRed:Main",

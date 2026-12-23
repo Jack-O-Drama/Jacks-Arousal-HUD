@@ -476,33 +476,15 @@ for(const control of [...config.content,...config.pages.flatMap(p=>p.content)]){
   }
   if(control.action) assert.ok(controller.includes('Function '+control.action.function+'()'));
 }
-// Match Game HUD: read the tint of the vanilla HP meter.
-const identity = {redMultiplier:1,greenMultiplier:1,blueMultiplier:1,redOffset:0,greenOffset:0,blueOffset:0};
-const fakeClip = (name, ct, filters=[]) => Object.assign(clip(),{name,transform:{concatenatedColorTransform:ct},filters});
-const hpMeter = fakeClip('HPMeter_mc',{...identity,redMultiplier:18/255,blueMultiplier:21/255});
-const leftMeters = fakeClip('LeftMeters_mc',identity); leftMeters.addChild(hpMeter);
-const hudRoot = fakeClip('root1',identity); hudRoot.addChild(fakeClip('TopCenterGroup_mc',identity)); hudRoot.addChild(leftMeters);
-hudRoot.numChildren = hudRoot.children.length; hudRoot.getChildAt = i => hudRoot.children[i];
-screen.stage = {getChildAt: () => hudRoot};
-send(2,-1,1,1,1,1,1,0);
-assert.equal(screen.color,0x12ff15,'Reads the HUD tint (18, 255, 21)');
-assert.ok(screen.probe.text.includes('LeftMeters_mc') && screen.probe.text.includes('color:'));
-// A tint given by a color matrix filter instead.
-hpMeter.transform.concatenatedColorTransform = identity;
-hpMeter.filters = [{matrix:[1,0,0,0,0, 0,0.5,0,0,0, 0,0,0,0,40, 0,0,0,1,0]}];
-screen.processMessage('jahmenu',['1']);
-assert.equal(screen.color,0xff8028,'Reads a color matrix filter on menu close');
-// No HUD to read: Fallout 4's default green.
-screen.stage = null;
-send(2,-1,1,1,1,1,1,0);
-assert.equal(screen.color,0x12ff15);
-send(2,0xee7799,1,1,1,1,1,0);
 // Stat colors follow the preset; the stock pink keeps each stat's own color.
 send(2,0xee7799,1,1,1,1,1,0);
 assert.deepEqual([screen.stat0Name.textColor,screen.stat1Name.textColor],[0xc4f4ee,0xe2d6ff]);
 assert.equal(screen.view.filters.length,0);
 send(2,0x83f271,1,1,1,1,1,0);
 assert.deepEqual([screen.stat0Name.textColor,screen.stat1Value.textColor],[0x83f271,0x83f271],'Extra stats follow the color preset');
+// Match Game HUD sends white; the game multiplies it by its own HUD color.
+send(2,0xffffff,1,1,1,1,1,0,1);
+for (const name of ['label','percent','willLabel','willPercent','stat0Name','stat1Value']) assert.equal(screen[name].textColor,0xffffff,name+' is white for the game to tint');
 // Vanilla style: one color for everything and a soft shadow.
 send(2,0xee7799,1,1,1,1,1,0,1);
 assert.equal(screen.vanilla,true);

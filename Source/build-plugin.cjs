@@ -34,8 +34,8 @@ const control = (type,text,key,value,options={}) => {
 const toggle = (text,key,value=1) => control('switcher',text,key,value);
 const slider = (text,key,value,min,max,step=1) => control('slider',text,key,value,{min,max,step});
 const button = (text,fn) => ({text,type:'button',action:{type:'CallFunction',form:plugin+'|000800',function:fn}});
-const color = {...control('stepper','HUD Color','iColor',0,{options:['Pink','Vanilla Green','Amber','White','Custom RGB','Match Game HUD']}),
-  help:'Match Game HUD uses the HUD color from the game settings and updates when you close a menu.'};
+const color = {...control('stepper','HUD Color','iColor',0,{options:['Pink','Vanilla Green','Amber','Match Game HUD','Custom RGB']}),
+  help:'The game tints everything on the HUD with its own HUD color. Match Game HUD is white, so it takes exactly that color. The other colors look as intended only when the game HUD is white.'};
 const config = {
   modName:'JacksArousalHUD',displayName:"Jack's Arousal HUD",minMcmVersion:2,pluginRequirements:[plugin],
   content:[
@@ -46,7 +46,7 @@ const config = {
   pages:[
     {pageDisplayName:'Appearance',content:[
       {...control('stepper','HUD Style','iStyle',0,{options:['ArousalHUD','Vanilla']}),
-        help:'Vanilla draws flat bars in one color, like the HP and AP bars. It has no heart, heartbeat, particles or liquid. Vanilla Green or Custom RGB match the game HUD best.'},
+        help:'Vanilla draws flat bars in one color, like the HP and AP bars. It has no heart, heartbeat, particles or liquid. Use it with HUD Color set to Match Game HUD.'},
       color,slider('Custom Red','iRed',238,0,255),
       slider('Custom Green','iGreen',119,0,255),slider('Custom Blue','iBlue',153,0,255),
       slider('HUD Opacity (%)','iOpacity',100,0,100),slider('HUD Scale (%)','iScale',100,50,200,5),

@@ -137,7 +137,7 @@ const barParts = ['','Bar','Track','Fill','SheenMask','Sheen','Ticks','Cap','Nam
 const statSlots = [...barStats.flatMap(k=>[...barParts,'Shown','From','To','Since'].map(p=>'stat'+k+p)),
   ...badgeStats.flatMap(k=>badgeParts(k).map(p=>'stat'+k+p)),
   ...tankParts.map(p=>'stat3'+p),'stat3Level','stat3LevelTarget','statMoving','statAwake'];
-const slots = [...statSlots,'statRows','statFills','statValues','will','willBar','willHalo','willTrack','willFill','willTicks','willCap','willShown','willTarget','willPrevious','willSince','willMoving','willLabel','willPercent','view','sparks','particles',...sparkNames,'vanilla','matchMode','probe','bar','capsule','interior','capsuleMask','rim','halo','track','fill','ticks','heart','heartFace','heartTrace','heartTraceMask','label','percent','color','target','shown','previous',
+const slots = [...statSlots,'statRows','statFills','statValues','will','willBar','willHalo','willTrack','willFill','willTicks','willCap','willShown','willTarget','willPrevious','willSince','willMoving','willLabel','willPercent','view','sparks','particles',...sparkNames,'vanilla','bar','capsule','interior','capsuleMask','rim','halo','track','fill','ticks','heart','heartFace','heartTrace','heartTraceMask','label','percent','color','target','shown','previous',
   'since','lastChange','smooth','pulse','threshold','autoHide','hideDelay','menuVisible','active','initialized','pulsePhase','pulseAt','heartbeatCycle','rendered',...liquidEffect.slots];
 const instanceScope = 10;
 const ctor = method([], 1, a => {
@@ -866,11 +866,6 @@ const process = method([strType,arrayType], 5, a => {
 
   mark('appearance');
   assign('color', () => argument(0));
-  // A negative color asks for the game's HUD color.
-  assign('matchMode', () => { argument(0); n(0); op(0xad); });
-  field('matchMode'); branch(0x12,'colorReady');
-  local(0); call('matchHud',0,true);
-  mark('colorReady');
   for (const axis of ['scaleX','scaleY']) { field('view'); argument(1); set(axis); }
   for (const [i, name] of ['percent','label','heart','ticks'].entries()) {
     field(name); argument(i + 2); set('visible');
@@ -945,99 +940,9 @@ const process = method([strType,arrayType], 5, a => {
   mark('menu');
   assign('menuVisible', () => argument(0));
   field('menuVisible'); branch(0x12,'done');
-  // The HUD color may have changed in the game settings.
-  field('matchMode'); branch(0x12,'menuColorDone');
-  local(0); call('matchHud',0,true);
-  local(0); call('redraw',0,true);
-  mark('menuColorDone');
   assign('lastChange', () => now(a));
   mark('done');
   local(0); call('wake',0,true);
-  op(0x47);
-}, voidType, instanceScope);
-
-// Match Game HUD: the vanilla HUD art is white and the game tints it with the
-// player's HUD color, so the color is read back from the HP meter's tint.
-// The probe text shows what was found; it is for testing and goes away later.
-const matchHud = method([], 9, a => {
-  const {op, local, save, get, set, n, s, call, lex, field, assign, branch, mark, construct, index} = a;
-  op(0xd0); op(0x30);
-  assign('color', () => n(0x12ff15)); // Fallout 4's default HUD color (18, 255, 21)
-  local(0); get('stage'); save(1);
-  local(1); op(0x20); branch(0x13,'end');
-  local(1); n(0); call('getChildAt',1); save(1);
-  s('root:'); save(4);
-  n(0); save(5);
-  mark('names');
-  local(5); local(1); get('numChildren'); branch(0x18,'namesDone');
-  local(4); s(' '); op(0xa0); local(1); local(5); call('getChildAt',1); get('name'); op(0xa0); save(4);
-  local(5); n(1); op(0xa0); save(5);
-  branch(0x10,'names');
-  mark('namesDone');
-  op(0x20); save(3);
-  local(1); s('LeftMeters_mc'); call('getChildByName',1); save(2);
-  local(2); op(0x20); branch(0x13,'noLeft');
-  local(2); s('HPMeter_mc'); call('getChildByName',1); save(3);
-  mark('noLeft');
-  for (const [k,tag] of [[1,'R'],[2,'L'],[3,'H']]) {
-    local(4); s(' | '+tag+':'); op(0xa0); save(4);
-    local(k); op(0x20); branch(0x13,'none'+tag);
-    local(k); get('transform'); get('concatenatedColorTransform'); save(6);
-    for (const prop of ['redMultiplier','greenMultiplier','blueMultiplier','redOffset','greenOffset','blueOffset']) {
-      local(4); local(6); get(prop); op(0xa0); s(','); op(0xa0); save(4);
-    }
-    local(4); s(' f'); op(0xa0); local(k); get('filters'); get('length'); op(0xa0); save(4);
-    local(k); get('filters'); get('length'); n(0); branch(0x16,'end'+tag);
-    local(4); s(' m'); op(0xa0); local(k); get('filters'); n(0); index(); get('matrix'); op(0xa0); save(4);
-    branch(0x10,'end'+tag);
-    mark('none'+tag); local(4); s('none'); op(0xa0); save(4);
-    mark('end'+tag);
-  }
-  // The HP meter if found, else its group.
-  local(3); save(8);
-  local(8); op(0x20); branch(0x14,'haveMeter');
-  local(2); save(8);
-  local(8); op(0x20); branch(0x13,'show');
-  mark('haveMeter');
-  const clamp = value => { lex('Math'); lex('Math'); n(255); lex('Math'); n(0); value(); call('max',2); call('min',2); call('round',1); };
-  local(8); get('transform'); get('concatenatedColorTransform'); save(6);
-  // A white tint means no tint at all: try a color matrix filter next.
-  local(6); get('redMultiplier'); local(6); get('greenMultiplier'); op(0xa2); local(6); get('blueMultiplier'); op(0xa2);
-  n(1); branch(0x14,'fromTint');
-  local(6); get('redOffset'); local(6); get('greenOffset'); op(0xa0); local(6); get('blueOffset'); op(0xa0);
-  n(0); branch(0x14,'fromTint');
-  local(8); get('filters'); get('length'); n(0); branch(0x16,'show');
-  local(8); get('filters'); n(0); index(); get('matrix'); save(7);
-  local(7); op(0x20); branch(0x13,'show');
-  assign('color', () => {
-    [0,5,10].forEach((row,i) => {
-      clamp(() => { local(7); n(row); index(); local(7); n(row+1); index(); op(0xa0); local(7); n(row+2); index(); op(0xa0); n(255); op(0xa2); local(7); n(row+4); index(); op(0xa0); });
-      n([65536,256,1][i]); op(0xa2); if (i) op(0xa0);
-    });
-  });
-  branch(0x10,'show');
-  mark('fromTint');
-  assign('color', () => {
-    [['red',65536],['green',256],['blue',1]].forEach(([c,factor],i) => {
-      clamp(() => { n(255); local(6); get(c+'Multiplier'); op(0xa2); local(6); get(c+'Offset'); op(0xa0); });
-      n(factor); op(0xa2); if (i) op(0xa0);
-    });
-  });
-  mark('show');
-  field('probe'); op(0x20); branch(0x14,'haveProbe');
-  assign('probe', () => construct('TextField','flash.text'));
-  local(0); field('probe'); call('addChild',1,true);
-  for (const [prop,value] of [['x',0],['y',-150],['width',900],['height',140]]) { field('probe'); n(value); set(prop); }
-  for (const prop of ['wordWrap','multiline']) { field('probe'); op(0x26); set(prop); }
-  field('probe'); op(0x27); set('selectable');
-  field('probe'); construct('TextFormat','flash.text');
-  op(0x2a); s('$MAIN_Font'); set('font');
-  op(0x2a); n(11); set('size');
-  set('defaultTextFormat');
-  field('probe'); n(0xffffff); set('textColor');
-  mark('haveProbe');
-  field('probe'); local(4); s(' | color:'); op(0xa0); field('color'); op(0xa0); set('text');
-  mark('end');
   op(0x47);
 }, voidType, instanceScope);
 
@@ -1257,7 +1162,7 @@ const instances = [
   join(v(iface,0),bytes(5),v(0,ifaceInit),list([methodTrait('processMessage',api,'hudframework:IHUDWidget',0x08)])),
   join(v(widget,movie),bytes(1),v(1,iface,ctor),list([
     ...slots.map(slot),methodTrait('redraw',redraw),methodTrait('wake',wake),methodTrait('tick',tick),
-    methodTrait('processMessage',process),methodTrait('renderValue',renderValue),methodTrait('renderWill',renderWill),methodTrait('animateLiquid',animateLiquid),methodTrait('matchHud',matchHud)])),
+    methodTrait('processMessage',process),methodTrait('renderValue',renderValue),methodTrait('renderWill',renderWill),methodTrait('animateLiquid',animateLiquid)])),
 ];
 const scripts = [join(v(interfaceScript),list([classTrait(iface,0)])),
   join(v(scriptInit),list([classTrait(widget,1)]))];

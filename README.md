@@ -34,6 +34,10 @@ The extra stats are off by default. Turn them on in MCM under Extra Stats. Traum
 
 If you use FallUI HUD, let its HUDMenu.swf win over the one from HUDFramework.
 
+### Colors
+
+The game tints everything on the HUD with the HUD color from its settings, this HUD included. Match Game HUD always takes that color. The other presets and Custom RGB look as intended only when the game HUD color is white; with any other color, the two mix.
+
 ### Optional: hide the Sex Attributes HUD icons
 
 Sex Attributes shows some of its effects as status icons in the bottom right of the HUD: a bed for Arousal, a biohazard for Trauma and the drunk icon for Intoxication, among others. The optional `JacksArousalHUD_HideSAIcons.esp` removes those icons. The effects do not change and still show in the Pip-Boy, next to Spirit and Willpower.
