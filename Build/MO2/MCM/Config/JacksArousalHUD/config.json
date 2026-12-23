@@ -72,6 +72,19 @@
       "pageDisplayName": "Appearance",
       "content": [
         {
+          "id": "iStyle:Main",
+          "text": "HUD Style",
+          "type": "stepper",
+          "valueOptions": {
+            "sourceType": "ModSettingInt",
+            "options": [
+              "ArousalHUD",
+              "Vanilla"
+            ]
+          },
+          "help": "Vanilla draws flat bars in one color, like the HP and AP bars. It has no heart, heartbeat, particles or liquid. Vanilla Green or Custom RGB match the game HUD best."
+        },
+        {
           "id": "iColor:Main",
           "text": "HUD Color",
           "type": "stepper",

@@ -137,7 +137,7 @@ const barParts = ['','Bar','Track','Fill','SheenMask','Sheen','Ticks','Cap','Nam
 const statSlots = [...barStats.flatMap(k=>[...barParts,'Shown','From','To','Since'].map(p=>'stat'+k+p)),
   ...badgeStats.flatMap(k=>badgeParts(k).map(p=>'stat'+k+p)),
   ...tankParts.map(p=>'stat3'+p),'stat3Level','stat3LevelTarget','statMoving','statAwake'];
-const slots = [...statSlots,'statRows','statFills','statValues','will','willBar','willHalo','willTrack','willFill','willTicks','willCap','willShown','willTarget','willPrevious','willSince','willMoving','willLabel','willPercent','view','sparks','particles',...sparkNames,'bar','capsule','interior','capsuleMask','rim','halo','track','fill','ticks','heart','heartFace','heartTrace','heartTraceMask','label','percent','color','target','shown','previous',
+const slots = [...statSlots,'statRows','statFills','statValues','will','willBar','willHalo','willTrack','willFill','willTicks','willCap','willShown','willTarget','willPrevious','willSince','willMoving','willLabel','willPercent','view','sparks','particles',...sparkNames,'vanilla','bar','capsule','interior','capsuleMask','rim','halo','track','fill','ticks','heart','heartFace','heartTrace','heartTraceMask','label','percent','color','target','shown','previous',
   'since','lastChange','smooth','pulse','threshold','autoHide','hideDelay','menuVisible','active','initialized','pulsePhase','pulseAt','heartbeatCycle','rendered',...liquidEffect.slots];
 const instanceScope = 10;
 const ctor = method([], 1, a => {
@@ -285,6 +285,7 @@ const ctor = method([], 1, a => {
 // The MCM's stock pink preset keeps the original split palette. Other
 // presets supply the accent for both meters and their shared ECG.
 function willAccent({field,n,branch,mark}, key, stockColor) {
+  field('vanilla'); branch(0x11,key+'UsePreset');
   field('color'); n(0xee7799); branch(0x14,key+'UsePreset');
   n(stockColor); branch(0x10,key+'AccentReady');
   mark(key+'UsePreset'); field('color');
@@ -292,8 +293,51 @@ function willAccent({field,n,branch,mark}, key, stockColor) {
 }
 
 const redraw = method([], 2, a => {
-  const {op, local, save, field, get, set, n, call, branch, mark} = a;
+  const {op, local, save, field, get, set, n, call, branch, mark, lex} = a;
   op(0xd0); op(0x30);
+  // Vanilla style: flat bars in the HUD color, like the HP and AP bars.
+  let styleLabels = 0;
+  const V = (vanillaCode, defaultCode) => {
+    const L = 'style'+(styleLabels++);
+    field('vanilla'); branch(0x12,L+'Default');
+    vanillaCode(); branch(0x10,L+'End');
+    mark(L+'Default'); defaultCode();
+    mark(L+'End');
+  };
+  // Pushes a stat's own color with the stock pink preset, else the preset color.
+  const pushColor = stock => {
+    const L = 'statColor'+(styleLabels++);
+    field('vanilla'); branch(0x11,L+'Preset');
+    field('color'); n(0xee7799); branch(0x14,L+'Preset');
+    n(stock); branch(0x10,L+'Ready');
+    mark(L+'Preset'); field('color');
+    mark(L+'Ready');
+  };
+  const pc = c => typeof c === 'number' ? n(c) : pushColor(c.stock);
+  const begin = name => { field(name); get('graphics'); save(1); local(1); call('clear',0,true); };
+  const flatFill = (alpha,x,y,w,h) => {
+    local(1); field('color'); n(alpha); call('beginFill',2,true);
+    local(1); [x,y,w,h].forEach(n); call('drawRect',4,true);
+    local(1); call('endFill',0,true);
+  };
+  const brackets = (y0,y1) => {
+    local(1); n(1.2); field('color'); n(0.9); call('lineStyle',3,true);
+    for (const x of [35,231]) { local(1); n(x); n(y0); call('moveTo',2,true); local(1); n(x); n(y1); call('lineTo',2,true); }
+    local(1); n(0); n(0); n(0); call('lineStyle',3,true);
+  };
+  const gaps = (y,h) => {
+    local(1); n(0); n(0.5); call('beginFill',2,true);
+    for (let i = 1; i < 5; i++) { local(1); [37+192*i/5-0.6,y,1.2,h].forEach(n); call('drawRect',4,true); }
+    local(1); call('endFill',0,true);
+  };
+  V(() => {
+    begin('halo'); begin('rim');
+    begin('track'); flatFill(0.22,37,22,192,8); brackets(20,32);
+    begin('capsuleMask');
+    local(1); n(0xffffff); n(1); call('beginFill',2,true);
+    local(1); [37,21,192,10].forEach(n); call('drawRect',4,true);
+    local(1); call('endFill',0,true);
+  }, () => {
   for (const [name,x,y,w,h,color,alpha,line] of [
     ['halo',33,18,200,16,0xa04ee8,0.22,3],
     ['track',36,20,194,12,0x21132d,0.96,0],
@@ -308,6 +352,7 @@ const redraw = method([], 2, a => {
     local(1); [x,y,w,h,h,h].forEach(n); call('drawRoundRect',6,true);
     if (!line) { local(1); call('endFill',0,true); }
   }
+  });
   for (const [name, alpha] of [['fill',1],['ticks',0.4],['heartFace',1]]) {
     field(name); get('graphics'); save(1);
     local(1); call('clear', 0, true);
@@ -330,6 +375,10 @@ const redraw = method([], 2, a => {
     }
     local(1); call('endFill',0,true);
   }
+  V(() => {
+    begin('fill'); flatFill(1,0,22,192,8);
+    begin('ticks'); gaps(22,8);
+  }, () => {});
   field('heartTrace'); get('graphics'); save(1);
   local(1); call('clear',0,true);
   const ecgTrace = [[-11,0],[-7,0],[-5.5,-1.2],[-4,0],[-2,0],[-1,0.9],[0,-6.5],
@@ -380,19 +429,24 @@ const redraw = method([], 2, a => {
       local(1); call('endFill',0,true);
     }
   }
+  V(() => {
+    begin('willHalo');
+    begin('willTrack'); flatFill(0.22,37,-3,192,6); brackets(-4,4);
+    begin('willFill'); flatFill(1,0,-3,192,6);
+  }, () => {});
   field('willFill'); n(37); set('x');
   for (const k of barStats) {
     const [,color,text] = stats[k];
     const id = part => 'stat'+k+part;
     field(id('Track')); get('graphics'); save(1);
     local(1); call('clear',0,true);
-    local(1); n(0.8); n(color); n(0.85); call('lineStyle',3,true);
+    local(1); n(0.8); pushColor(color); n(0.85); call('lineStyle',3,true);
     local(1); n(0x161e36); n(1); call('beginFill',2,true);
     local(1); [36,-4,194,8,8,8].forEach(n); call('drawRoundRect',6,true);
     local(1); call('endFill',0,true);
     field(id('Fill')); get('graphics'); save(1);
     local(1); call('clear',0,true);
-    local(1); n(color); n(1); call('beginFill',2,true);
+    local(1); pushColor(color); n(1); call('beginFill',2,true);
     local(1); [0,-3,192,6,6,6].forEach(n); call('drawRoundRect',6,true);
     local(1); call('endFill',0,true);
     local(1); n(0xffffff); n(0.35); call('beginFill',2,true);
@@ -417,10 +471,16 @@ const redraw = method([], 2, a => {
     // A bright tip at the end of the fill, like the Will bar.
     field(id('Cap')); get('graphics'); save(1);
     local(1); call('clear',0,true);
-    local(1); n(text); n(0.95); call('beginFill',2,true);
+    local(1); pushColor(text); n(0.95); call('beginFill',2,true);
     for (const [i,[x,y]] of [[-3.6,0],[0,-3.6],[3.6,0],[0,3.6],[-3.6,0]].entries()) { local(1); n(x); n(y); call(i ? 'lineTo' : 'moveTo',2,true); }
     local(1); call('endFill',0,true);
-    for (const part of ['Name','Value']) { field(id(part)); n(text); set('textColor'); }
+    for (const part of ['Name','Value']) { field(id(part)); pushColor(text); set('textColor'); }
+    V(() => {
+      begin(id('Track')); flatFill(0.22,37,-3,192,6); brackets(-4,4);
+      begin(id('Fill')); flatFill(1,0,-3,192,6);
+      begin(id('Ticks')); gaps(-3,6);
+      begin(id('Sheen')); begin(id('Cap'));
+    }, () => {});
   }
   const draw = points => points.forEach(([x,y],i) => { a.local(1); a.n(x); a.n(y); a.call(i ? 'lineTo' : 'moveTo',2,true); });
   const flask = [[-2.3,-7],[2.3,-7],[2.3,-2.6],[6.8,6.4],[-6.8,6.4],[-2.3,-2.6],[-2.3,-7]];
@@ -527,20 +587,23 @@ const redraw = method([], 2, a => {
     }).filter(poly => poly.length >= 3);
   };
   for (const k of badgeStats) {
-    const color = stats[k][1];
+    const color = {stock: stats[k][1]};
     const id = part => 'stat'+k+part;
     const shape = part => { field(id(part)); get('graphics'); save(1); local(1); call('clear',0,true); };
-    const fill = (c,alpha=1) => { local(1); n(c); n(alpha); call('beginFill',2,true); };
+    const fill = (c,alpha=1) => { local(1); pc(c); n(alpha); call('beginFill',2,true); };
     const end = () => { local(1); call('endFill',0,true); };
+    // Vanilla icons have no frame, like the game's own status icons.
     shape('Frame');
-    local(1); n(1.4); n(color); n(0.95); call('lineStyle',3,true);
-    fill(0x15101d,0.82);
-    local(1); [-11,-11,22,22,7,7].forEach(n); call('drawRoundRect',6,true);
-    end();
+    V(() => {}, () => {
+      local(1); n(1.4); pc(color); n(0.95); call('lineStyle',3,true);
+      fill(0x15101d,0.82);
+      local(1); [-11,-11,22,22,7,7].forEach(n); call('drawRoundRect',6,true);
+      end();
+    });
     if (k === 2) {
       for (const level of hearts) {
         shape('Heart'+level);
-        const c = level === 5 ? 0xd9475f : color;
+        const c = level === 5 ? {stock: 0xd9475f} : color;
         if (level <= 2) {
           const f = p => p;
           // Still whole: one outline, so no seam shows along the crack.
@@ -566,16 +629,16 @@ const redraw = method([], 2, a => {
       }
       // Loose shards for the top level. They drift a little in the tick.
       shape('Shards');
-      fill(0xd9475f);
+      fill({stock: 0xd9475f});
       for (const tri of [[[-0.6,-6.9],[0.9,-7.7],[0.6,-5.9]],[[-1.2,7.6],[0.2,8.2],[-0.8,9]]]) {
         draw([...tri,tri[0]]);
       }
       end();
     } else {
       // Intox: flask outline, the masked tank, and the spill for the top level.
-      const light = 0xffd774;
+      const light = {stock: 0xffd774};
       shape('Icon');
-      local(1); n(1.3); n(color); n(1); call('lineStyle',3,true);
+      local(1); n(1.3); pc(color); n(1); call('lineStyle',3,true);
       draw(flask);
       local(1); n(-3.4); n(-7); call('moveTo',2,true); local(1); n(3.4); n(-7); call('lineTo',2,true);
       shape('Mask');
@@ -628,7 +691,9 @@ const redraw = method([], 2, a => {
     local(1); n(x); n(y); call(index ? 'lineTo' : 'moveTo',2,true);
   }
   local(1); call('endFill',0,true);
-  field('label'); field('color'); n(0xee7799); branch(0x14,'customLabel');
+  V(() => { begin('willCap'); begin('willTicks'); gaps(-3,6); }, () => {});
+  field('label'); field('vanilla'); branch(0x11,'customLabel');
+  field('color'); n(0xee7799); branch(0x14,'customLabel');
   n(0xf2ce85); branch(0x10,'labelColorReady');
   mark('customLabel'); field('color');
   mark('labelColorReady'); set('textColor');
@@ -636,6 +701,13 @@ const redraw = method([], 2, a => {
   for (const name of ['willLabel','willPercent']) {
     field(name); willAccent(a,name,0xc9e8ff); set('textColor');
   }
+  // The game's HUD draws a soft dark shadow under its bars and text.
+  field('view');
+  V(() => {
+    lex('DropShadowFilter','flash.filters'); [1.5,45,0,0.8,3,3,1.2].forEach(n); op(0x42,7);
+    op(0x56,1);
+  }, () => op(0x56,0));
+  set('filters');
   op(0x47);
 }, voidType, instanceScope);
 
@@ -805,6 +877,8 @@ const process = method([strType,arrayType], 5, a => {
     field('stat'+k+'Ticks'); argument(5); set('visible');
   }
   assign('vertical', () => argument(6));
+  // 1 draws the vanilla style. Older scripts send no style, which reads as NaN and stays default.
+  assign('vanilla', () => { argument(7); n(1); op(0xab); });
   field('vertical'); branch(0x12,'horizontal');
   for (const [name,x,y] of [['willBar',22,251],['willLabel',1,-16],['willPercent',1,0]]) {
     field(name); n(x); set('x'); field(name); n(y); set('y');

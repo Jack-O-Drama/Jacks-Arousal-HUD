@@ -20,7 +20,7 @@ hedr.writeFloatLE(0.95);
 hedr.writeUInt32LE(2,4);
 hedr.writeUInt32LE(questLocalId+1,8);
 // 0x200 marks the plugin as light (ESPFE), so it does not use a regular plugin slot.
-const header = record('TES4',0,together(sub('HEDR',hedr),sub('CNAM',name('Jack')),sub('SNAM',name("Jack's Arousal HUD 1.1.0")),sub('MAST',name('Fallout4.esm')),sub('DATA',Buffer.alloc(8))),0x200);
+const header = record('TES4',0,together(sub('HEDR',hedr),sub('CNAM',name('Jack')),sub('SNAM',name("Jack's Arousal HUD 1.2.0")),sub('MAST',name('Fallout4.esm')),sub('DATA',Buffer.alloc(8))),0x200);
 fs.mkdirSync(output,{recursive:true});
 fs.writeFileSync(path.join(output,plugin),together(header,Buffer.from('GRUP'),u32(24+quest.length),
   Buffer.from('QUST'),Buffer.alloc(12),quest));
@@ -43,7 +43,10 @@ const config = {
     toggle('Show Label','bLabel'),toggle('Show Heart Icon','bHeart'),toggle('Show Bar Divisions','bDivisions'),
   ],
   pages:[
-    {pageDisplayName:'Appearance',content:[color,slider('Custom Red','iRed',238,0,255),
+    {pageDisplayName:'Appearance',content:[
+      {...control('stepper','HUD Style','iStyle',0,{options:['ArousalHUD','Vanilla']}),
+        help:'Vanilla draws flat bars in one color, like the HP and AP bars. It has no heart, heartbeat, particles or liquid. Vanilla Green or Custom RGB match the game HUD best.'},
+      color,slider('Custom Red','iRed',238,0,255),
       slider('Custom Green','iGreen',119,0,255),slider('Custom Blue','iBlue',153,0,255),
       slider('HUD Opacity (%)','iOpacity',100,0,100),slider('HUD Scale (%)','iScale',100,50,200,5),
       control('stepper','Bar Orientation','iOrientation',0,{options:['Horizontal','Vertical']}),

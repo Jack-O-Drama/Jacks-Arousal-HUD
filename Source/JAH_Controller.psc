@@ -28,6 +28,7 @@ Int timerId = 71
 Int settingsTimerId = 72
 Int pendingSync = 0
 Int orientation = 0
+Int style = 0
 Float positionX = 48.0
 Float positionY = 540.0
 Int color = 0xEE7799
@@ -109,6 +110,7 @@ Function ReadSettings()
     heart = MCM.GetModSettingBool(settings, "bHeart:Main")
     divisions = MCM.GetModSettingBool(settings, "bDivisions:Main")
     orientation = MCM.GetModSettingInt(settings, "iOrientation:Main")
+    style = MCM.GetModSettingInt(settings, "iStyle:Main")
     If orientation == 1
         positionX = MCM.GetModSettingInt(settings, "iVerticalX:Main")
         positionY = MCM.GetModSettingInt(settings, "iVerticalY:Main")
@@ -176,9 +178,11 @@ EndFunction
 Function SyncWidget()
     hud.SetWidgetPosition(widget, positionX, positionY, True)
     hud.SetWidgetOpacity(widget, opacity, True)
-    String appearance = (color as String) + " | " + scaleFactor + " | " + (percentage as Int) + " | " + (labelVisible as Int) + " | " + (heart as Int) + " | " + (divisions as Int) + " | " + orientation
+    ; The vanilla style has no heart, so it also drops the heartbeat, particles and liquid.
+    Bool fancy = style != 1
+    String appearance = (color as String) + " | " + scaleFactor + " | " + (percentage as Int) + " | " + (labelVisible as Int) + " | " + ((heart && fancy) as Int) + " | " + (divisions as Int) + " | " + orientation + " | " + style
     hud.SendMessageString(widget, "jahappearance", appearance)
-    String animation = (smooth as Int) + " | " + (pulse as Int) + " | " + threshold + " | " + (autoHide as Int) + " | " + hideDelay + " | " + (particles as Int) + " | " + (liquid as Int)
+    String animation = (smooth as Int) + " | " + ((pulse && fancy) as Int) + " | " + threshold + " | " + (autoHide as Int) + " | " + hideDelay + " | " + ((particles && fancy) as Int) + " | " + ((liquid && fancy) as Int)
     hud.SendMessageString(widget, "jahanimation", animation)
     hud.SendMessageString(widget, "jahnames", barNames as String)
     lastValue = -1.0
@@ -416,6 +420,7 @@ Function ResetSettings()
     MCM.SetModSettingInt(settings, "iX:Main", 48)
     MCM.SetModSettingInt(settings, "iY:Main", 540)
     MCM.SetModSettingInt(settings, "iOrientation:Main", 0)
+    MCM.SetModSettingInt(settings, "iStyle:Main", 0)
     MCM.SetModSettingInt(settings, "iVerticalX:Main", 48)
     MCM.SetModSettingInt(settings, "iVerticalY:Main", 380)
     MCM.SetModSettingInt(settings, "iOpacity:Main", 100)
