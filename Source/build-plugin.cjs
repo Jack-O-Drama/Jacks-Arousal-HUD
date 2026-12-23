@@ -34,7 +34,8 @@ const control = (type,text,key,value,options={}) => {
 const toggle = (text,key,value=1) => control('switcher',text,key,value);
 const slider = (text,key,value,min,max,step=1) => control('slider',text,key,value,{min,max,step});
 const button = (text,fn) => ({text,type:'button',action:{type:'CallFunction',form:plugin+'|000800',function:fn}});
-const color = control('stepper','HUD Color','iColor',0,{options:['Pink','Vanilla Green','Amber','White','Custom RGB']});
+const color = {...control('stepper','HUD Color','iColor',0,{options:['Pink','Vanilla Green','Amber','White','Custom RGB','Match Game HUD']}),
+  help:'Match Game HUD uses the HUD color from the game settings and updates when you close a menu.'};
 const config = {
   modName:'JacksArousalHUD',displayName:"Jack's Arousal HUD",minMcmVersion:2,pluginRequirements:[plugin],
   content:[

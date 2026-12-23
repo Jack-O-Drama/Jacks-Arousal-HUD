@@ -100,6 +100,7 @@ function execute(id, receiver, params) {
       case 0x96: stack.push(!pop());break;
       case 0xa9: b=pop();stack.push(pop()|b);break;
       case 0xaf: b=pop();stack.push(pop()>b);break;
+      case 0xad: b=pop();stack.push(pop()<b);break;
       case 0x41: n=take(u());b=pop();a=pop();stack.push(a.apply(b,n));break;
       case 0x42: n=take(u());a=pop();stack.push(Reflect.construct(a,n));break;
       case 0x46:
@@ -475,6 +476,27 @@ for(const control of [...config.content,...config.pages.flatMap(p=>p.content)]){
   }
   if(control.action) assert.ok(controller.includes('Function '+control.action.function+'()'));
 }
+// Match Game HUD: read the tint of the vanilla HP meter.
+const identity = {redMultiplier:1,greenMultiplier:1,blueMultiplier:1,redOffset:0,greenOffset:0,blueOffset:0};
+const fakeClip = (name, ct, filters=[]) => Object.assign(clip(),{name,transform:{concatenatedColorTransform:ct},filters});
+const hpMeter = fakeClip('HPMeter_mc',{...identity,redMultiplier:18/255,blueMultiplier:21/255});
+const leftMeters = fakeClip('LeftMeters_mc',identity); leftMeters.addChild(hpMeter);
+const hudRoot = fakeClip('root1',identity); hudRoot.addChild(fakeClip('TopCenterGroup_mc',identity)); hudRoot.addChild(leftMeters);
+hudRoot.numChildren = hudRoot.children.length; hudRoot.getChildAt = i => hudRoot.children[i];
+screen.stage = {getChildAt: () => hudRoot};
+send(2,-1,1,1,1,1,1,0);
+assert.equal(screen.color,0x12ff15,'Reads the HUD tint (18, 255, 21)');
+assert.ok(screen.probe.text.includes('LeftMeters_mc') && screen.probe.text.includes('color:'));
+// A tint given by a color matrix filter instead.
+hpMeter.transform.concatenatedColorTransform = identity;
+hpMeter.filters = [{matrix:[1,0,0,0,0, 0,0.5,0,0,0, 0,0,0,0,40, 0,0,0,1,0]}];
+screen.processMessage('jahmenu',['1']);
+assert.equal(screen.color,0xff8028,'Reads a color matrix filter on menu close');
+// No HUD to read: Fallout 4's default green.
+screen.stage = null;
+send(2,-1,1,1,1,1,1,0);
+assert.equal(screen.color,0x12ff15);
+send(2,0xee7799,1,1,1,1,1,0);
 // Stat colors follow the preset; the stock pink keeps each stat's own color.
 send(2,0xee7799,1,1,1,1,1,0);
 assert.deepEqual([screen.stat0Name.textColor,screen.stat1Name.textColor],[0xc4f4ee,0xe2d6ff]);
@@ -490,4 +512,23 @@ assert.ok(screen.view.filters[0] instanceof globals.DropShadowFilter);
 send(2,0xee7799,1,1,1,1,1,0,0);
 assert.equal(screen.vanilla,false);
 assert.equal(screen.label.textColor,0xf2ce85);
-console.log('OK: HUDFramework interface, emitted widget behavior, fractional values, pulse, particles, fade, extra stats, color presets, vanilla style, MCM defaults and quest binding');
+// Optional patch: a light plugin that only retypes Sex Attributes potions.
+const patchFile = path.join(__dirname,'..','Build','Patch','JacksArousalHUD_HideSAIcons.esp');
+if (fs.existsSync(patchFile)) {
+  const patch = fs.readFileSync(patchFile);
+  assert.equal(patch.readUInt32LE(8) & 0x200,0x200,'The icon patch is ESL flagged');
+  const head = patch.subarray(24,24+patch.readUInt32LE(4)).toString('latin1');
+  assert.ok(head.includes('Fallout4.esm') && head.includes('FPAttributes.esp'));
+  let records = 0;
+  for (let i = 24+patch.readUInt32LE(4); i < patch.length;) {
+    const type = patch.toString('latin1',i,i+4);
+    if (type === 'GRUP') { i += 24; continue; }
+    assert.equal(type,'ALCH'); assert.equal(patch.readUInt32LE(i+12) >>> 24,1,'Only overrides FPAttributes.esp records');
+    const body = patch.subarray(i+24,i+24+patch.readUInt32LE(i+4));
+    const k = body.indexOf('KWDA'); assert.ok(k >= 0);
+    assert.equal(body.readUInt16LE(k+4),4); assert.equal(body.readUInt32LE(k+6),0x249f65,'Only HC_EffectType_Adrenaline is left');
+    records++; i += 24 + patch.readUInt32LE(i+4);
+  }
+  assert.equal(records,8);
+} else console.log('NOTE: Build/Patch not found. Skipped the icon patch check');
+console.log('OK: HUDFramework interface, emitted widget behavior, fractional values, pulse, particles, fade, extra stats, color presets, HUD color match, vanilla style, MCM defaults and quest binding');

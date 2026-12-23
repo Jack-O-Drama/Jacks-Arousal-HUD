@@ -136,6 +136,9 @@ Function ReadSettings()
         color = 0xFFFFFF
     ElseIf preset == 4
         color = 65536 * MCM.GetModSettingInt(settings, "iRed:Main") + 256 * MCM.GetModSettingInt(settings, "iGreen:Main") + MCM.GetModSettingInt(settings, "iBlue:Main")
+    ElseIf preset == 5
+        ; The widget reads the game's HUD color itself.
+        color = -1
     Else
         color = 0xEE7799
     EndIf

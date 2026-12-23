@@ -95,9 +95,11 @@
               "Vanilla Green",
               "Amber",
               "White",
-              "Custom RGB"
+              "Custom RGB",
+              "Match Game HUD"
             ]
-          }
+          },
+          "help": "Match Game HUD uses the HUD color from the game settings and updates when you close a menu."
         },
         {
           "id": "iRed:Main",
