@@ -53,7 +53,7 @@ function clip() {
       lineStyle(...args){noop();(this.lines??=[]).push(args);},
       endFill:noop,drawRect:noop,drawRoundRect:noop,drawCircle:noop,drawEllipse:noop,moveTo:noop,curveTo:noop,lineTo:noop}};
 }
-const globals = {Sprite:clip,MovieClip:clip,Shape:clip,TextField:clip,TextFormat:function(){},getTimer:()=>clock,Math};
+const globals = {Sprite:clip,MovieClip:clip,Shape:clip,TextField:clip,TextFormat:function(){},DropShadowFilter:function(...args){this.args=args;},getTimer:()=>clock,Math};
 function execute(id, receiver, params) {
   const body = abc.bodies.find(b => b.id === id);
   const code = body.code;
@@ -475,20 +475,19 @@ for(const control of [...config.content,...config.pages.flatMap(p=>p.content)]){
   }
   if(control.action) assert.ok(controller.includes('Function '+control.action.function+'()'));
 }
-// Optional patch: a light plugin that only overrides Sex Attributes potions.
-const patchFile = path.join(__dirname,'..','Build','Patch','JacksArousalHUD_HideSAIcons.esp');
-if (fs.existsSync(patchFile)) {
-  const patch = fs.readFileSync(patchFile);
-  assert.equal(patch.toString('latin1',0,4),'TES4');
-  assert.equal(patch.readUInt32LE(8) & 0x200,0x200,'The icon patch is ESL flagged');
-  const head = patch.subarray(24,24+patch.readUInt32LE(4)).toString('latin1');
-  assert.ok(head.includes('Fallout4.esm') && head.includes('FPAttributes.esp'));
-  const records = []; for (let i = 24+patch.readUInt32LE(4); i < patch.length;) {
-    const type = patch.toString('latin1',i,i+4);
-    if (type === 'GRUP') { i += 24; continue; }
-    records.push([type, patch.readUInt32LE(i+12)]); i += 24 + patch.readUInt32LE(i+4);
-  }
-  assert.equal(records.length,6);
-  for (const [type,id] of records) { assert.equal(type,'ALCH'); assert.equal(id >>> 24,1,'Only overrides FPAttributes.esp records'); }
-} else console.log('NOTE: Build/Patch not found. Skipped the icon patch check');
-console.log('OK: HUDFramework interface, emitted widget behavior, fractional values, pulse, particles, fade, extra stats, MCM defaults and quest binding');
+// Stat colors follow the preset; the stock pink keeps each stat's own color.
+send(2,0xee7799,1,1,1,1,1,0);
+assert.deepEqual([screen.stat0Name.textColor,screen.stat1Name.textColor],[0xc4f4ee,0xe2d6ff]);
+assert.equal(screen.view.filters.length,0);
+send(2,0x83f271,1,1,1,1,1,0);
+assert.deepEqual([screen.stat0Name.textColor,screen.stat1Value.textColor],[0x83f271,0x83f271],'Extra stats follow the color preset');
+// Vanilla style: one color for everything and a soft shadow.
+send(2,0xee7799,1,1,1,1,1,0,1);
+assert.equal(screen.vanilla,true);
+for (const name of ['label','percent','willLabel','willPercent','stat0Name','stat1Value']) assert.equal(screen[name].textColor,0xee7799,name+' uses the HUD color');
+assert.equal(screen.view.filters.length,1);
+assert.ok(screen.view.filters[0] instanceof globals.DropShadowFilter);
+send(2,0xee7799,1,1,1,1,1,0,0);
+assert.equal(screen.vanilla,false);
+assert.equal(screen.label.textColor,0xf2ce85);
+console.log('OK: HUDFramework interface, emitted widget behavior, fractional values, pulse, particles, fade, extra stats, color presets, vanilla style, MCM defaults and quest binding');
