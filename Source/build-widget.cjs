@@ -726,7 +726,8 @@ const renderValue = method([], 1, ({op,n,s,field,set,lex,call,branch,mark,assign
   field('shown'); field('rendered'); branch(0x13,'unchanged');
   assign('rendered', () => field('shown'));
   for (const name of ['fill','liquidMask']) { field(name); field('shown'); n(100); op(0xa3); set('scaleX'); }
-  field('percent'); lex('Math'); field('shown'); call('round',1); s('%'); op(0xa0); set('text');
+  // Rounded down, so 100% means Arousal really is 100.
+  field('percent'); lex('Math'); field('shown'); call('floor',1); s('%'); op(0xa0); set('text');
   mark('unchanged');
   op(0x47);
 }, voidType, instanceScope);

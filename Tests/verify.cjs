@@ -141,11 +141,16 @@ const sample=(input,expected)=>{
   frame(250);
   if (screen.fill.scaleX !== expected/100) console.log({shown:screen.shown,target:screen.target,active:screen.active,listeners:screen.listeners.size,since:screen.since,clock});
   assert.equal(screen.fill.scaleX,expected/100);
-  assert.equal(screen.percent.text,Math.round(expected)+'%');
+  assert.equal(screen.percent.text,Math.floor(expected)+'%');
 };
 send(3,1,0,80,0,5);
 send(1,49.058811);
 assert.equal(screen.percent.text,'49%', 'First value renders independently of frame events');
+// Sex Attributes needs a full 100, so 99.6 must not read as 100%.
+sample(99.6,99.6);
+assert.equal(screen.percent.text,'99%');
+sample(100,100);
+assert.equal(screen.percent.text,'100%');
 sample(0,0);
 sample(40,40);
 sample(40.5,40.5);
@@ -236,7 +241,7 @@ for (const vertical of [0,1]) {
     for (let i=0;i<60;i++) {
       frame(20);
       assert.equal(screen.liquidMask.scaleX,value/100);
-      assert.equal(screen.percent.text,Math.round(value)+'%');
+      assert.equal(screen.percent.text,Math.floor(value)+'%');
       assert.equal(screen.fill.visible,false);
       const centerShift = screen.capsule.x + (screen.capsule.scaleX-1)*133;
       peakShake = Math.max(peakShake,Math.abs(centerShift));

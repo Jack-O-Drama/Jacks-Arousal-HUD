@@ -17,6 +17,7 @@ String[] lastStatText
 Int[] lastStatRow
 Float lastWill = -2.0
 Float lastValue = -1.0
+Int peakTicks = 0
 Bool ready = False
 Bool enabled = True
 Bool showWill = True
@@ -160,7 +161,7 @@ Function RefreshWidget()
     Else
         hud.LoadWidget(widget)
     EndIf
-    StartTimer(1.0, timerId)
+    StartTimer(0.5, timerId)
 EndFunction
 
 Function ReloadWidget()
@@ -187,6 +188,7 @@ Function SyncWidget()
     hud.SendMessageString(widget, "jahanimation", animation)
     hud.SendMessageString(widget, "jahnames", barNames as String)
     lastValue = -1.0
+    peakTicks = 0
     lastWill = -2.0
     SendValue()
     SendWill()
@@ -234,7 +236,7 @@ Event OnTimer(Int id)
                 Return
             EndIf
         EndIf
-        StartTimer(1.0, timerId)
+        StartTimer(0.5, timerId)
     EndIf
 EndEvent
 
@@ -354,7 +356,22 @@ Function SendValue()
     ElseIf value > 100.0
         value = 100.0
     EndIf
-    If lastValue < 0.0 || value - lastValue >= 0.05 || lastValue - value >= 0.05 || (value != lastValue && (value == 0.0 || LustBand(value) != LustBand(lastValue)))
+    ; Sex Attributes sets Arousal to 0 right after it reaches 100, faster than this
+    ; script can read it. A drop from nearly full to empty is that moment, so the
+    ; bar fills up and holds for about a second before it empties.
+    If peakTicks > 0
+        peakTicks -= 1
+        If peakTicks > 0 && value < 80.0
+            Return
+        EndIf
+        peakTicks = 0
+    ElseIf !simulated && lastValue >= 80.0 && lastValue < 100.0 && value <= 5.0
+        hud.SendMessageString(widget, "jahvalue", "100.0")
+        lastValue = 100.0
+        peakTicks = 2
+        Return
+    EndIf
+    If lastValue < 0.0 || value - lastValue >= 0.05 || lastValue - value >= 0.05 || (value != lastValue && (value == 0.0 || value == 100.0 || LustBand(value) != LustBand(lastValue)))
         hud.SendMessageString(widget, "jahvalue", value as String)
         lastValue = value
     EndIf

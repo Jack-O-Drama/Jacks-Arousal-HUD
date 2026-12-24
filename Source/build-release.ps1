@@ -10,7 +10,7 @@ foreach ($file in 'HUDFramework.psc', 'MCM.psc', 'Quest.psc', 'Institute_Papyrus
     if (-not ($folders | Where-Object { Test-Path "$_\$file" })) { throw "$file not found. See Building in README.md" }
 }
 $flags = $folders | ForEach-Object { "$_\Institute_Papyrus_Flags.flg" } | Where-Object { Test-Path $_ } | Select-Object -First 1
-$version = '1.2.0'
+$version = '1.2.1'
 $mod = "$p\Build\MO2"
 $out = "$mod\Scripts"
 $zip = "$p\Build\Jacks_Arousal_HUD_v$version.zip"
