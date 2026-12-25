@@ -18,6 +18,7 @@ Int[] lastStatRow
 Float lastWill = -2.0
 Float lastValue = -1.0
 Int peakTicks = 0
+Int loadedCheck = 0
 Bool ready = False
 Bool enabled = True
 Bool showWill = True
@@ -207,7 +208,15 @@ Event OnTimer(Int id)
         Return
     EndIf
     If enabled && hud && (arousal || simulated)
-        If hud.IsWidgetLoaded(widget)
+        ; Ask HUDFramework only every 2 seconds, or while waiting for the widget.
+        Bool loaded = ready && loadedCheck > 0
+        If loaded
+            loadedCheck -= 1
+        Else
+            loaded = hud.IsWidgetLoaded(widget)
+            loadedCheck = 3
+        EndIf
+        If loaded
             If !ready
                 HUD_WidgetLoaded(widget)
             Else
@@ -258,7 +267,7 @@ Function SendWill()
     If willpower && showWill
         value = willpower.GetValue()
     EndIf
-    If value - lastWill >= 0.05 || lastWill - value >= 0.05 || (value != lastWill && (value == 0.0 || value == 100.0))
+    If (value < 0.0) != (lastWill < 0.0) || lastWill < -1.0 || value - lastWill >= 0.5 || lastWill - value >= 0.5 || (value != lastWill && (value == 0.0 || value == 100.0))
         hud.SendMessageString(widget,"jahwill",value as String)
         lastWill = value
     EndIf
@@ -358,7 +367,8 @@ Function SendValue()
     EndIf
     ; Sex Attributes sets Arousal to 0 right after it reaches 100, faster than this
     ; script can read it. A drop from nearly full to empty is that moment, so the
-    ; bar fills up and holds for about a second before it empties.
+    ; bar fills up and holds before it empties. HUDFramework sends once per second and
+    ; keeps only the newest value, so hold for 2 seconds or the 100 could be lost.
     If peakTicks > 0
         peakTicks -= 1
         If peakTicks > 0 && value < 80.0
@@ -368,10 +378,12 @@ Function SendValue()
     ElseIf !simulated && lastValue >= 80.0 && lastValue < 100.0 && value <= 5.0
         hud.SendMessageString(widget, "jahvalue", "100.0")
         lastValue = 100.0
-        peakTicks = 2
+        peakTicks = 4
         Return
     EndIf
-    If lastValue < 0.0 || value - lastValue >= 0.05 || lastValue - value >= 0.05 || (value != lastValue && (value == 0.0 || value == 100.0 || LustBand(value) != LustBand(lastValue)))
+    ; Each message goes through the game's own HUD queue, so send whole points only.
+    ; The widget glides between them.
+    If lastValue < 0.0 || (value as Int) != (lastValue as Int) || (value != lastValue && (value == 0.0 || value == 100.0 || LustBand(value) != LustBand(lastValue)))
         hud.SendMessageString(widget, "jahvalue", value as String)
         lastValue = value
     EndIf
