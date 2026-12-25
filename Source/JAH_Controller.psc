@@ -9,6 +9,7 @@ GlobalVariable selfEsteem
 GlobalVariable spirit
 GlobalVariable trauma
 GlobalVariable intox
+GlobalVariable sceneRunning
 Bool showEsteem = False
 Bool showSpirit = False
 Bool showTrauma = False
@@ -71,6 +72,7 @@ Function Initialize()
     spirit = Game.GetFormFromFile(0x7A67, "FPAttributes.esp") as GlobalVariable
     trauma = Game.GetFormFromFile(0x1E80B, "FPAttributes.esp") as GlobalVariable
     intox = Game.GetFormFromFile(0x1E80C, "FPAttributes.esp") as GlobalVariable
+    sceneRunning = Game.GetFormFromFile(0x3A19C, "FPAttributes.esp") as GlobalVariable
     lastStatText = new String[4]
     lastStatRow = new Int[4]
     hud = HUDFramework.GetInstance()
@@ -211,7 +213,7 @@ Event OnTimer(Int id)
         Return
     EndIf
     If enabled && hud && (arousal || simulated)
-        ; Ask HUDFramework only every 2 seconds, or while waiting for the widget.
+        ; Ask HUDFramework only every few reads, or while waiting for the widget.
         Bool loaded = ready && loadedCheck > 0
         If loaded
             loadedCheck -= 1
@@ -250,14 +252,21 @@ Event OnTimer(Int id)
                 Return
             EndIf
         EndIf
-        ; Near the top, read faster so the bar follows a scene closely.
-        If direct && lastValue >= 85.0
-            StartTimer(0.25, timerId)
-        Else
-            StartTimer(0.5, timerId)
-        EndIf
+        StartTimer(ReadInterval(), timerId)
     EndIf
 EndEvent
+
+; Arousal only moves quickly during a scene, so read once per second outside of one,
+; twice in a scene, and four times near the top or while the bar holds at 100%.
+Float Function ReadInterval()
+    Bool inScene = sceneRunning && sceneRunning.GetValue() == 1.0
+    If !inScene && peakTicks == 0
+        Return 1.0
+    ElseIf direct && (lastValue >= 85.0 || peakTicks > 0)
+        Return 0.25
+    EndIf
+    Return 0.5
+EndFunction
 
 ; Sends a single value: straight to the widget through F4SE when possible, else through
 ; HUDFramework, which delivers at most once per second.
@@ -446,7 +455,7 @@ Function ShowDebug()
     If hud
         info += " | Registered: " + (hud.IsWidgetRegistered(widget) as String) + " | Load requested: " + (hud.IsWidgetLoaded(widget) as String)
     EndIf
-    info += " | Callback: " + (ready as String) + " | Direct: " + (direct as String) + " | Last value queued: " + lastValue
+    info += " | Callback: " + (ready as String) + " | Direct: " + (direct as String) + " | Reads every: " + ReadInterval() + "s" + " | Last value queued: " + lastValue
     If simulated
         info += " | Widget test: " + demoValue
     EndIf
