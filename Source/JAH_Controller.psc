@@ -19,6 +19,7 @@ Float lastWill = -2.0
 Float lastValue = -1.0
 Int peakTicks = 0
 Int loadedCheck = 0
+Bool direct = False
 Bool ready = False
 Bool enabled = True
 Bool showWill = True
@@ -174,6 +175,8 @@ Function HUD_WidgetLoaded(String widgetId)
         Return
     EndIf
     ready = True
+    direct = False
+    loadedCheck = 0
     pendingSync = 2
     Debug.Trace("[JAH] HUDFramework callback received for " + widgetId)
 EndFunction
@@ -215,6 +218,8 @@ Event OnTimer(Int id)
         Else
             loaded = hud.IsWidgetLoaded(widget)
             loadedCheck = 3
+            ; True when F4SE can reach the widget without the HUDFramework queue.
+            direct = loaded && (UI.Get("HUDMenu", "root1.SafeRect_mc.JAH.directReady") as Bool)
         EndIf
         If loaded
             If !ready
@@ -245,9 +250,27 @@ Event OnTimer(Int id)
                 Return
             EndIf
         EndIf
-        StartTimer(0.5, timerId)
+        ; Near the top, read faster so the bar follows a scene closely.
+        If direct && lastValue >= 85.0
+            StartTimer(0.25, timerId)
+        Else
+            StartTimer(0.5, timerId)
+        EndIf
     EndIf
 EndEvent
+
+; Sends a single value: straight to the widget through F4SE when possible, else through
+; HUDFramework, which delivers at most once per second.
+Function SendNow(String command, String body)
+    If direct
+        Var[] args = new Var[2]
+        args[0] = command
+        args[1] = body
+        UI.Invoke("HUDMenu", "root1.SafeRect_mc.JAH.receive", args)
+    Else
+        hud.SendMessageString(widget, command, body)
+    EndIf
+EndFunction
 
 Int Function LustBand(Float value)
     If value >= 100.0
@@ -268,7 +291,7 @@ Function SendWill()
         value = willpower.GetValue()
     EndIf
     If (value < 0.0) != (lastWill < 0.0) || lastWill < -1.0 || value - lastWill >= 0.5 || lastWill - value >= 0.5 || (value != lastWill && (value == 0.0 || value == 100.0))
-        hud.SendMessageString(widget,"jahwill",value as String)
+        SendNow("jahwill",value as String)
         lastWill = value
     EndIf
 EndFunction
@@ -367,8 +390,8 @@ Function SendValue()
     EndIf
     ; Sex Attributes sets Arousal to 0 right after it reaches 100, faster than this
     ; script can read it. A drop from nearly full to empty is that moment, so the
-    ; bar fills up and holds before it empties. HUDFramework sends once per second and
-    ; keeps only the newest value, so hold for 2 seconds or the 100 could be lost.
+    ; bar fills up and holds before it empties: 1 second when sent directly, 2 through
+    ; HUDFramework, which keeps only the newest value and could lose the 100.
     If peakTicks > 0
         peakTicks -= 1
         If peakTicks > 0 && value < 80.0
@@ -376,15 +399,15 @@ Function SendValue()
         EndIf
         peakTicks = 0
     ElseIf !simulated && lastValue >= 80.0 && lastValue < 100.0 && value <= 5.0
-        hud.SendMessageString(widget, "jahvalue", "100.0")
+        SendNow("jahvalue", "100.0")
         lastValue = 100.0
         peakTicks = 4
         Return
     EndIf
-    ; Each message goes through the game's own HUD queue, so send whole points only.
+    ; HUDFramework uses the game's own HUD queue, so send whole points only.
     ; The widget glides between them.
     If lastValue < 0.0 || (value as Int) != (lastValue as Int) || (value != lastValue && (value == 0.0 || value == 100.0 || LustBand(value) != LustBand(lastValue)))
-        hud.SendMessageString(widget, "jahvalue", value as String)
+        SendNow("jahvalue", value as String)
         lastValue = value
     EndIf
 EndFunction
@@ -423,7 +446,7 @@ Function ShowDebug()
     If hud
         info += " | Registered: " + (hud.IsWidgetRegistered(widget) as String) + " | Load requested: " + (hud.IsWidgetLoaded(widget) as String)
     EndIf
-    info += " | Callback: " + (ready as String) + " | Last value queued: " + lastValue
+    info += " | Callback: " + (ready as String) + " | Direct: " + (direct as String) + " | Last value queued: " + lastValue
     If simulated
         info += " | Widget test: " + demoValue
     EndIf

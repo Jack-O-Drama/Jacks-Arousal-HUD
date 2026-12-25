@@ -499,6 +499,20 @@ assert.ok(screen.view.filters[0] instanceof globals.DropShadowFilter);
 send(2,0xee7799,1,1,1,1,1,0,0);
 assert.equal(screen.vanilla,false);
 assert.equal(screen.label.textColor,0xf2ce85);
+// Direct channel: the widget hangs itself on SafeRect_mc, and receive() acts like a message.
+const safeRect = clip(); const hudMenu = clip(); hudMenu.getChildByName = name => name === 'SafeRect_mc' ? safeRect : null;
+screen.stage = null; screen.processMessage('jahmenu',['1']);
+assert.ok(!screen.directReady,'No HUD to attach to');
+screen.stage = {getChildAt: () => hudMenu}; screen.processMessage('jahmenu',['1']);
+assert.equal(screen.directReady,true); assert.equal(safeRect.JAH,screen);
+safeRect.JAH.receive('jahvalue','73.4');
+for (let i=0;i<4;i++) frame(100);
+assert.equal(screen.percent.text,'73%','Values arrive without HUDFramework');
+safeRect.JAH.receive('jahwill','41');
+for (let i=0;i<6;i++) frame(100);
+assert.equal(screen.willPercent.text,'41%');
+hudMenu.getChildByName = () => null; screen.directReady = false; screen.processMessage('jahmenu',['1']);
+assert.equal(screen.directReady,false,'A HUD without SafeRect_mc keeps using HUDFramework');
 // Optional patch: a light plugin that only retypes Sex Attributes potions.
 const patchFile = path.join(__dirname,'..','Build','Patch','JacksArousalHUD_HideSAIcons.esp');
 if (fs.existsSync(patchFile)) {

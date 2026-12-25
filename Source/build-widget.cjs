@@ -137,7 +137,7 @@ const barParts = ['','Bar','Track','Fill','SheenMask','Sheen','Ticks','Cap','Nam
 const statSlots = [...barStats.flatMap(k=>[...barParts,'Shown','From','To','Since'].map(p=>'stat'+k+p)),
   ...badgeStats.flatMap(k=>badgeParts(k).map(p=>'stat'+k+p)),
   ...tankParts.map(p=>'stat3'+p),'stat3Level','stat3LevelTarget','statMoving','statAwake'];
-const slots = [...statSlots,'statRows','statFills','statValues','will','willBar','willHalo','willTrack','willFill','willTicks','willCap','willShown','willTarget','willPrevious','willSince','willMoving','willLabel','willPercent','view','sparks','particles',...sparkNames,'vanilla','bar','capsule','interior','capsuleMask','rim','halo','track','fill','ticks','heart','heartFace','heartTrace','heartTraceMask','label','percent','color','target','shown','previous',
+const slots = [...statSlots,'statRows','statFills','statValues','will','willBar','willHalo','willTrack','willFill','willTicks','willCap','willShown','willTarget','willPrevious','willSince','willMoving','willLabel','willPercent','view','sparks','particles',...sparkNames,'directReady','vanilla','bar','capsule','interior','capsuleMask','rim','halo','track','fill','ticks','heart','heartFace','heartTrace','heartTraceMask','label','percent','color','target','shown','previous',
   'since','lastChange','smooth','pulse','threshold','autoHide','hideDelay','menuVisible','active','initialized','pulsePhase','pulseAt','heartbeatCycle','rendered',...liquidEffect.slots];
 const instanceScope = 10;
 const ctor = method([], 1, a => {
@@ -944,6 +944,31 @@ const process = method([strType,arrayType], 5, a => {
   assign('lastChange', () => now(a));
   mark('done');
   local(0); call('wake',0,true);
+  field('directReady'); branch(0x11,'exposed');
+  local(0); call('expose',0,true);
+  mark('exposed');
+  op(0x47);
+}, voidType, instanceScope);
+
+// HUDFramework delivers messages at most once per second. For values that must be
+// on time, the widget hangs itself on the vanilla HUD's SafeRect_mc, a plain dynamic
+// clip, so F4SE can reach it at root1.SafeRect_mc.JAH and call receive() at once.
+const expose = method([], 2, a => {
+  const {op, local, save, get, set, n, s, call, assign, branch, mark} = a;
+  op(0xd0); op(0x30);
+  local(0); get('stage'); save(1);
+  local(1); op(0x20); branch(0x13,'end');
+  local(1); n(0); call('getChildAt',1); s('SafeRect_mc'); call('getChildByName',1); save(1);
+  local(1); op(0x20); branch(0x13,'end');
+  assign('directReady', () => op(0x26));
+  local(1); local(0); set('JAH');
+  mark('end');
+  op(0x47);
+}, voidType, instanceScope);
+const receive = method([strType,strType], 3, a => {
+  const {op, local, call} = a;
+  op(0xd0); op(0x30);
+  local(0); local(1); local(2); op(0x56,1); call('processMessage',2,true);
   op(0x47);
 }, voidType, instanceScope);
 
@@ -1163,7 +1188,7 @@ const instances = [
   join(v(iface,0),bytes(5),v(0,ifaceInit),list([methodTrait('processMessage',api,'hudframework:IHUDWidget',0x08)])),
   join(v(widget,movie),bytes(1),v(1,iface,ctor),list([
     ...slots.map(slot),methodTrait('redraw',redraw),methodTrait('wake',wake),methodTrait('tick',tick),
-    methodTrait('processMessage',process),methodTrait('renderValue',renderValue),methodTrait('renderWill',renderWill),methodTrait('animateLiquid',animateLiquid)])),
+    methodTrait('processMessage',process),methodTrait('renderValue',renderValue),methodTrait('renderWill',renderWill),methodTrait('animateLiquid',animateLiquid),methodTrait('expose',expose),methodTrait('receive',receive)])),
 ];
 const scripts = [join(v(interfaceScript),list([classTrait(iface,0)])),
   join(v(scriptInit),list([classTrait(widget,1)]))];
